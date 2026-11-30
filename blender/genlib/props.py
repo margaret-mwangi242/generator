@@ -306,7 +306,7 @@ def fish(ctx, rng, count=4, start=0.0, end=None, parent=None, origin=None, **_):
 
 def moon(ctx, rng, **_):
     cx = ctx.get("center", 0.0)
-    sphere("moon", 1.3, (cx + 5, 22, 9), (1, 1, 1), material("#FFF4C2", 0.6, emission=2.0))
+    no_shadow(sphere("moon", 1.3, (cx + 5, 22, 9), (1, 1, 1), material("#FFF4C2", 0.6, emission=2.0)))
 
 
 def sun(ctx, rng, **_):
@@ -317,6 +317,7 @@ def sun(ctx, rng, **_):
     for i in range(10):
         a = TAU * i / 10
         cone(f"sun_r{i}", 0.25, 0.7, (2.0 * math.cos(a), 0, 2.0 * math.sin(a)), (0, -a + math.pi / 2, 0), (1, 0.4, 1), m, root, seg=8)
+    no_shadow(root)   # a sky prop must not cast its shadow onto distant mountains
     for f in (1, ctx["frames"]):
         root.rotation_euler = (0, 0.25 * (f / max(1, ctx["frames"])), 0)
         root.keyframe_insert("rotation_euler", frame=f)

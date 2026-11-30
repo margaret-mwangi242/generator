@@ -93,7 +93,10 @@ def _idle(p: Pose, t, b, ctx):
 
 
 def _locomotion(p: Pose, t, b, ctx, run=False, enter=False):
-    dur = ctx["dur"]
+    delay = ctx.get("delay", 0.0)          # stories: wait off-stage until the cue, then walk in
+    waiting = t < delay
+    t = max(0.0, t - delay)
+    dur = max(0.5, ctx["dur"] - delay)
     T = dur * (0.45 if enter else 0.8)
     (x0, y0), (x1, y1) = ctx["path"]
     u = smoothstep(t / T) if T > 0 else 1.0
@@ -105,6 +108,8 @@ def _locomotion(p: Pose, t, b, ctx, run=False, enter=False):
     moving = 1.0 - smoothstep((t - T + 0.2) / 0.45)
     p.root_rz = heading * moving
     phase = (TAU if run else math.pi) * b
+    if waiting:
+        moving = 0.0
     amp = (0.95 if run else 0.6) * moving
     sn = math.sin(phase)
     p.leg_rot[0][0] = amp * sn
@@ -293,18 +298,85 @@ def _sleep(p: Pose, t, b, ctx):
     p.eye_scale = 1.0
 
 
+def _talk(p: Pose, t, b, ctx):
+    """Speaking: small hand gestures, head nods and a little body bounce on the words."""
+    _idle(p, t, b, ctx)
+    g = math.sin(TAU * 1.7 * t)
+    g2 = math.sin(TAU * 1.1 * t + 1.3)
+    side = 1 if p.root_loc[0] <= 0 else 0
+    _arm(p, side, 0.45 + 0.35 * max(0.0, g), fwd=-0.55 - 0.25 * g2)
+    _arm(p, 1 - side, 0.3 + 0.1 * max(0.0, g2), fwd=-0.15)
+    p.head_rot[0] += 0.07 * math.sin(TAU * 2.6 * t)
+    p.head_rot[1] += 0.06 * g2
+    p.hips_z += 0.012 * abs(math.sin(TAU * 2.6 * t))
+
+
+def _laugh(p: Pose, t, b, ctx):
+    """Belly laugh: quick shaking bounce, head thrown back, arms on tummy."""
+    _idle(p, t, b, ctx)
+    shake = math.sin(TAU * 7.0 * t)
+    p.hips_z += 0.025 * abs(shake)
+    p.hips_scale = [1.0 + 0.02 * abs(shake), 1.0, 1.0 - 0.02 * abs(shake)]
+    p.head_rot = [-0.25 + 0.05 * shake, 0.0, 0.08 * math.sin(TAU * 0.7 * t)]
+    _arm(p, 0, 0.15, fwd=-0.6, inward_z=0.5)
+    _arm(p, 1, 0.15, fwd=-0.6, inward_z=0.5)
+
+
+def _point(p: Pose, t, b, ctx):
+    """Point the way: one arm straight out to the side, body leaning that way."""
+    _idle(p, t, b, ctx)
+    ramp = smoothstep(t / 0.4)
+    side = 0 if p.root_loc[0] <= 0 else 1          # point away from the stage centre
+    _arm(p, side, 1.45 * ramp + 0.2, fwd=-0.25 * ramp)
+    s = 1 if side == 0 else -1
+    p.head_rot[2] += 0.35 * s * ramp
+    p.hips_rot[2] += 0.15 * s * ramp
+
+
+def _hug(p: Pose, t, b, ctx):
+    _idle(p, t, b, ctx)
+    ramp = smoothstep(t / 0.5)
+    for side in (0, 1):
+        _arm(p, side, 0.9 * ramp + 0.2, fwd=-1.1 * ramp, inward_z=0.6 * ramp)
+    p.hips_rot[0] += 0.1 * ramp
+    p.head_rot[1] += 0.15 * ramp
+
+
+ACTIONS_EXTRA = {"talk": _talk, "laugh": _laugh, "point": _point, "hug": _hug}
+
+
 ACTIONS = {"idle": _idle, "walk": _locomotion, "run": lambda p, t, b, c: _locomotion(p, t, b, c, run=True),
            "enter": lambda p, t, b, c: _locomotion(p, t, b, c, enter=True),
            "dance": _dance, "jump": _jump, "cheer": _cheer, "wave": _wave, "clap": _clap, "turn": _turn,
-           "sit": _sit, "look_around": _look, "sleep": _sleep}
+           "sit": _sit, "look_around": _look, "sleep": _sleep, **ACTIONS_EXTRA}
+
+
+def _lerp_pose(a: Pose, b: Pose, k: float) -> Pose:
+    """Blend two poses (k=0 -> a, k=1 -> b) for smooth action changes."""
+    out = Pose(0, 0)
+    lv = lambda u, v: [x * (1 - k) + y * k for x, y in zip(u, v)]
+    out.root_loc = lv(a.root_loc, b.root_loc)
+    out.root_rz = a.root_rz * (1 - k) + b.root_rz * k
+    out.hips_z = a.hips_z * (1 - k) + b.hips_z * k
+    out.hips_x = a.hips_x * (1 - k) + b.hips_x * k
+    out.hips_rot = lv(a.hips_rot, b.hips_rot)
+    out.hips_scale = lv(a.hips_scale, b.hips_scale)
+    out.head_rot = lv(a.head_rot, b.head_rot)
+    out.arm_rot = [lv(u, v) for u, v in zip(a.arm_rot, b.arm_rot)]
+    out.leg_rot = [lv(u, v) for u, v in zip(a.leg_rot, b.leg_rot)]
+    out.leg_z = a.leg_z * (1 - k) + b.leg_z * k
+    out.eye_scale = b.eye_scale
+    out.ear_rot = a.ear_rot * (1 - k) + b.ear_rot * k
+    out.air = a.air * (1 - k) + b.air * k
+    return out
 
 
 def path_for(action: str, x: float, y: float, side_hint: float) -> tuple:
     direction = 1 if side_hint <= 0 else -1
     if action == "run":
-        return ((x - direction * 1.8, y + 0.9), (x + direction * 0.6, y - 0.2))
+        return ((x - direction * 2.2, y + 0.9), (x, y))
     if action == "walk":
-        return ((x - direction * 1.2, y + 0.9), (x + direction * 0.4, y - 0.2))
+        return ((x - direction * 1.6, y + 0.9), (x, y))
     if action == "enter":
         # walk in from the side of the stage to the character's spot
         return ((x - direction * 3.2, y + 1.2), (x, y))
@@ -366,8 +438,18 @@ def animate_character(rig, spec: dict, scene: dict, seed: int = 0) -> None:
     dur = n / fps
     ctx = {"dur": dur, "path": path_for(action, x, y, x), "bpm": bpm, "beats": scene.get("beats", 4)}
     fn = ACTIONS.get(action, _idle)
+    # optional timeline of actions within the scene (stories): [{'start','end','action','expression','look','path'}]
+    segs = []
+    for sg in sorted(spec.get("segments") or [], key=lambda q: q["start"]):
+        a = sg.get("action") or "idle"
+        pth = sg.get("path")
+        pth = (tuple(pth[0]), tuple(pth[1])) if pth else path_for(a, x, y, x)
+        segs.append(dict(sg, action=a, fn=ACTIONS.get(a, _idle),
+                         ctx={"dur": max(0.3, sg["end"] - sg["start"]), "path": pth, "bpm": bpm, "beats": scene.get("beats", 4),
+                              "delay": float(sg.get("delay") or 0.0)}))
+    uses_sit = action in ("sit", "sleep") or any(sg["action"] in ("sit", "sleep") for sg in segs)
     blinks = _blinks(rng, dur)
-    speech = scene.get("speech", []) if spec.get("sings") else []
+    speech = spec["speech"] if "speech" in spec else (scene.get("speech", []) if spec.get("sings") else [])
     phase_off = rng.uniform(0, 0.12)
     facing = -0.28 * (1 if x > 0.3 else (-1 if x < -0.3 else 0))
     brows = rig.get("brows", [])
@@ -394,17 +476,42 @@ def animate_character(rig, spec: dict, scene: dict, seed: int = 0) -> None:
         t = (f - 1) / fps
         b = (g0 + t) * bpm / 60.0 + phase_off
         p = Pose(x, y)
-        fn(p, t, b, ctx)
+        cur_spec = spec
+        looked = False
+        if segs:
+            i = 0
+            while i + 1 < len(segs) and t >= segs[i + 1]["start"]:
+                i += 1
+            sg = segs[i]
+            sg["fn"](p, t - sg["start"], b, sg["ctx"])
+            local = t - sg["start"]
+            if i > 0 and local < 0.35:
+                q = Pose(x, y)
+                pv = segs[i - 1]
+                pv["fn"](q, t - pv["start"], b, pv["ctx"])
+                p = _lerp_pose(q, p, smoothstep(local / 0.35))
+            action = sg["action"]
+            cur_spec = {"expression": sg.get("expression") or spec.get("expression", "happy")}
+            look = sg.get("look")
+            if look and action not in ("walk", "run", "enter"):
+                want = math.atan2(look[0] - p.root_loc[0], -(look[1] - p.root_loc[1]))
+                want = max(-0.75, min(0.75, want))
+                p.root_rz = p.root_rz * 0.4 + want * 0.6
+                p.head_rot[2] += 0.25 * want
+                looked = True
+        else:
+            fn(p, t, b, ctx)
         # ease into the action over the first 0.3 s (avoids a snap after transitions)
-        if t < 0.3 and action not in ("walk", "run", "enter", "sleep", "sit"):
+        if not segs and t < 0.3 and action not in ("walk", "run", "enter", "sleep", "sit"):
             k = smoothstep(t / 0.3)
             rest = Pose(x, y)
             _idle(rest, t, b, ctx)
             p.arm_rot = [[r * (1 - k) + a * k for r, a in zip(ra, pa)] for ra, pa in zip(rest.arm_rot, p.arm_rot)]
-        p.root_rz += facing
+        if not looked:
+            p.root_rz += facing
 
         # ---- face
-        ex = _expr_at(spec, t)
+        ex = _expr_at(cur_spec, t)
         lid = ex["lid"]
         for bt in blinks:
             if bt <= t <= bt + 0.17 and action != "sleep":
@@ -461,7 +568,7 @@ def animate_character(rig, spec: dict, scene: dict, seed: int = 0) -> None:
         for i, leg in enumerate(rig.legs):
             leg.rotation_euler = p.leg_rot[i]
             leg.keyframe_insert("rotation_euler", frame=f)
-            if action in ("sit", "sleep"):
+            if uses_sit:
                 leg.location = (leg.location[0], leg.location[1], p.leg_z)
                 leg.keyframe_insert("location", frame=f)
         eye_s = ex["eye"]
@@ -495,7 +602,7 @@ def animate_character(rig, spec: dict, scene: dict, seed: int = 0) -> None:
         for i, (br, base) in enumerate(zip(brows, brow_base)):
             s = 1 if i == 0 else -1
             lift = ex["brow"] + (0.02 if open_ > 0.65 else 0.0)
-            if spec.get("expression") == "curious" and i == 0:
+            if cur_spec.get("expression") == "curious" and i == 0:
                 lift += 0.03                     # one raised brow
             br.location = (base[0], base[1], base[2] + lift)
             br.rotation_euler = (brow_rot[i][0], brow_rot[i][1] + s * ex["tilt"] * 0.6, brow_rot[i][2])

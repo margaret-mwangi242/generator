@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import time
 from contextlib import asynccontextmanager
 import subprocess
 from pathlib import Path
@@ -11,7 +12,9 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import __version__, pipeline
+from app import __version__, pipeline, story_pipeline
+from app.content import story_engine as SE
+from app.core import estimate as EST
 from app.audio import sfx, tts
 from app.content import lyrics as L
 from app.content import rhyme_engine, safety, storyboard as SB, timeline as TL, youtube
@@ -68,6 +71,7 @@ def options():
         "vocal_modes": {"spoken": "Spoken narration (rhythmic speech)",
                         "singing_style": "Singing-style vocals (pitch-controlled speech) - not genuine singing"},
         "templates": TEMPLATES,
+        "story_durations": SE.DURATIONS, "plots": SE.PLOTS,
     }
 
 
@@ -385,10 +389,103 @@ def generate(pid: str, body: dict = Body(default={})):
     quality = body.get("quality") or proj["settings"].get("quality", "draft")
     if quality not in QUALITY_PRESETS:
         raise HTTPException(400, "unknown quality")
-    job = Job("generate", f"{proj.get('title')} ({QUALITY_PRESETS[quality]['label']})", {"quality": quality}, pid,
-              pipeline.GENERATE_STAGES)
+    if proj.get("mode") == "story" or proj["settings"].get("mode") == "story":
+        job = Job("generate", f"{proj.get('title')} - story ({QUALITY_PRESETS[quality]['label']})",
+                  {"quality": quality, "only_scene": body.get("only_scene")}, pid, story_pipeline.STORY_STAGES)
+        fn = _story_wrapper
+    else:
+        job = Job("generate", f"{proj.get('title')} ({QUALITY_PRESETS[quality]['label']})", {"quality": quality}, pid,
+                  pipeline.GENERATE_STAGES)
+        fn = _generate_wrapper
     projects.add_job(pid, job.id)
-    return manager().submit(job, _generate_wrapper, heavy=True).to_dict()
+    return manager().submit(job, fn, heavy=True).to_dict()
+
+
+def _story_wrapper(job: Job):
+    try:
+        return story_pipeline.run_generate_story(job)
+    except BaseException:
+        pipeline.fail_project(job.project_id)
+        raise
+
+
+# ----------------------------------------------------------------------------- stories
+def _story_payload(proj: dict) -> dict:
+    story = proj.get("story")
+    voices = proj.get("voices") or {}
+    return {"story": story, "text": SE.story_to_text(story) if story else "",
+            "voices": voices, "voice_labels": {k: story_pipeline.voice_label(v) for k, v in voices.items()},
+            "timeline": proj.get("timeline"), "safety": proj.get("safety")}
+
+
+@app.post("/api/projects/{pid}/story")
+def project_story(pid: str, body: dict = Body(default={})):
+    proj = _proj_or_404(pid)
+    if manager().active_for_project(pid):
+        raise HTTPException(409, "This project is being generated - wait or cancel first")
+    proj = story_pipeline.ensure_story(proj, regenerate=bool(body.get("regenerate")))
+    proj["safety"] = safety.check_text(SE.story_to_text(proj["story"]))
+    projects.save(proj)
+    return _story_payload(proj)
+
+
+@app.put("/api/projects/{pid}/story")
+def update_story(pid: str, body: dict = Body(...)):
+    proj = _proj_or_404(pid)
+    if manager().active_for_project(pid):
+        raise HTTPException(409, "This project is being generated - wait or cancel first")
+    story = proj.get("story")
+    if not story:
+        raise HTTPException(400, "Write the story first")
+    if "text" in body:
+        story = SE.text_to_story(body["text"], story)
+        if not story["scenes"]:
+            raise HTTPException(400, "The script has no scenes - every scene starts with '## Scene'")
+    if "story" in body:
+        story = body["story"]
+    for sc in story["scenes"]:
+        if not library.environment(sc.get("environment", "")):
+            raise HTTPException(400, f"Scene {sc.get('index')}: unknown place '{sc.get('environment')}'")
+        for l in sc["lines"]:
+            if l.get("action") and l["action"] not in library.ACTIONS:
+                raise HTTPException(400, f"Scene {sc.get('index')}: unknown action '{l['action']}'")
+    proj["story"] = story
+    proj["title"] = story.get("title") or proj["title"]
+    proj["timeline"] = None
+    if "voices" in body:
+        proj["voices"] = {**(proj.get("voices") or {}), **body["voices"]}
+    proj["safety"] = safety.check_text(SE.story_to_text(story))
+    projects.save(proj)
+    return _story_payload(proj)
+
+
+@app.post("/api/projects/{pid}/story/scenes/{n}/regenerate")
+def regenerate_story_scene(pid: str, n: int):
+    proj = _proj_or_404(pid)
+    story = proj.get("story")
+    if not story or not (1 <= n <= len(story["scenes"])):
+        raise HTTPException(404, "Scene not found")
+    proj["story"] = SE.regenerate_scene(story, n, int(time.time()))
+    proj["timeline"] = None
+    projects.save(proj)
+    return _story_payload(proj)
+
+
+@app.get("/api/projects/{pid}/estimate")
+def project_estimate(pid: str, quality: str = "draft"):
+    proj = _proj_or_404(pid)
+    s = proj["settings"]
+    if proj.get("mode") == "story" or s.get("mode") == "story":
+        tl = proj.get("timeline")
+        story = proj.get("story") or {}
+        dur = (tl or {}).get("total") or (story.get("estimated_seconds", 0) + 10) or float(s.get("story_minutes", 3)) * 60
+        scenes = len(story.get("scenes", [])) + 2 or 15
+    else:
+        tl = proj.get("timeline")
+        dur = (tl or {}).get("total") or float(s.get("duration", 45))
+        scenes = len((proj.get("storyboard") or {}).get("scenes", [])) or max(4, int(dur / 8))
+    return {q: EST.estimate(dur, q, s.get("aspect", "16:9"), scenes, s.get("fps")) for q in QUALITY_PRESETS} | {
+        "duration": round(dur, 1), "scenes": scenes}
 
 
 @app.post("/api/projects/{pid}/audio-preview")

@@ -35,13 +35,14 @@ def plan_sfx(storyboard: dict, timeline: dict) -> list[dict]:
 
 
 def mix(music: np.ndarray, narration: list[dict], timeline: dict, sfx_events: list[dict],
-        music_vol: float = 0.8, voice_vol: float = 1.0, sfx_vol: float = 0.6) -> np.ndarray:
+        music_vol: float = 0.8, voice_vol: float = 1.0, sfx_vol: float = 0.6, duck: float = 0.62) -> np.ndarray:
     """narration: [{'path','line_index'}]; returns stereo float array."""
     total_n = int(timeline["total"] * SR) + int(0.05 * SR)
     out = np.zeros((total_n, 2))
     m = music[:total_n]
     out[: len(m)] += m * music_vol
     voice = np.zeros(total_n)
+    duck_level = duck
     duck = np.ones(total_n)
     lines = timeline["lines"]
     for item in narration:
@@ -55,7 +56,7 @@ def mix(music: np.ndarray, narration: list[dict], timeline: dict, sfx_events: li
             continue
         voice[start:end] += x[: end - start]
         a = max(0, start - int(0.1 * SR))
-        duck[a:end] = 0.62
+        duck[a:end] = duck_level
     if narration:
         k = int(0.12 * SR)
         duck = np.convolve(duck, np.ones(k) / k, mode="same")

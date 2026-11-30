@@ -20,7 +20,7 @@ DEFAULT_SETTINGS = {
     "duration": 45, "animation_style": "bouncy", "characters": [], "environment": "auto",
     "music_style": "auto", "music_key": "auto", "voice": "", "voice_style": "bright", "voice_rate": 0,
     "narration": True, "vocal_mode": "spoken", "vocal_shift": 0, "melody": True, "subtitles": True, "sfx": True, "quality": "draft",
-    "aspect": "16:9", "fps": None, "seed": None, "music_volume": 0.8, "voice_volume": 1.0, "sfx_volume": 0.6,
+    "aspect": "16:9", "fps": None, "mode": "song", "story_minutes": 3, "plot": None, "seed": None, "music_volume": 0.8, "voice_volume": 1.0, "sfx_volume": 0.6,
 }
 
 
@@ -51,7 +51,7 @@ def create(settings: dict) -> dict:
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
     proj = {"id": pid, "title": s.get("title") or s.get("topic") or "Untitled song", "created": now, "updated": now,
             "status": "draft", "settings": s, "lyrics": None, "storyboard": None, "timeline": None,
-            "outputs": [], "jobs": [], "safety": None}
+            "outputs": [], "jobs": [], "safety": None, "mode": s.get("mode", "song"), "story": None, "voices": None}
     d = project_dir(pid)
     for sub in ("audio", "scenes", "logs", "subtitles"):
         (d / sub).mkdir(parents=True, exist_ok=True)
@@ -83,7 +83,7 @@ def update(pid: str, patch: dict) -> dict:
             raise KeyError(pid)
         if "settings" in patch:
             proj["settings"].update({k: v for k, v in patch["settings"].items() if k in DEFAULT_SETTINGS})
-        for key in ("title", "lyrics", "storyboard", "timeline", "status", "safety"):
+        for key in ("title", "lyrics", "storyboard", "timeline", "status", "safety", "story", "voices"):
             if key in patch:
                 proj[key] = patch[key]
         return save(proj)

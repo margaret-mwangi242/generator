@@ -302,6 +302,8 @@ def run_generate(job: Job) -> dict:
 
         used = BR.render_scenes(to_render, cache_root, job.cancel_event, job.log, on_prog)
         job.log(f"Render engine used: {used}; render time {time.time() - started:.0f} s")
+        from app.core import estimate as EST
+        EST.record(sum(sp["frames"] for sp in to_render), width, height, preset["samples"], time.time() - started)
     else:
         job.set_progress(1.0, "all scenes cached")
     # scene thumbnails for the Video Studio scene list

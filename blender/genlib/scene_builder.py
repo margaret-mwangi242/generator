@@ -87,18 +87,28 @@ def _visible(dist, w, h, lens=LENS):
     return vh * w / h, vh
 
 
-def setup_camera(spec, positions, lead_rig, lead_path):
+def setup_camera(spec, positions, lead_rig, lead_path, shot=None, move=None, f0=1, f1=None, name="Camera",
+                 focus=None, focus_rig=None):
+    """Create a tracked camera. focus = indices of the characters to frame (close-ups, two-shots)."""
     w, h = spec["width"], spec["height"]
-    shot = spec.get("camera", {}).get("shot", "medium")
-    move = spec.get("camera", {}).get("move", "static")
-    n = spec["frames"]
+    shot = shot or spec.get("camera", {}).get("shot", "medium")
+    move = move or spec.get("camera", {}).get("move", "static")
+    n = f1 or spec["frames"]
+    all_positions = positions
+    if focus:
+        positions = [positions[i] for i in focus if i < len(positions)] or positions
+        lead_rig = focus_rig or lead_rig
+    ty = sum(p[1] for p in positions) / len(positions) if positions else 0.0
+    if shot == "two":
+        shot = "medium_tight"
     xs = [p[0] for p in positions] or [0.0]
     cx = (min(xs) + max(xs)) / 2
     group_w = (max(xs) - min(xs)) + 2.2
     lens = {"close": 42.0, "wide": 30.0}.get(shot, LENS)
     hf = _hfrac(w, h)
     lead_h = lead_rig["height"] if lead_rig else 2.1
-    base = {"wide": (9.0, 2.7, 1.35), "medium": (6.0, 1.9, 1.15), "close": (3.4, lead_h * 0.78, lead_h * 0.72),
+    base = {"wide": (9.0, 2.7, 1.35), "medium": (6.0, 1.9, 1.15), "medium_tight": (4.4, 1.7, 1.2),
+            "close": (3.4, lead_h * 0.78, lead_h * 0.72),
             "low": (5.6, 0.45, 1.4), "high": (7.2, 6.3, 0.9)}.get(shot, (6.0, 1.9, 1.15))
     dist, elev, tz = base
     if spec.get("title_card") or spec.get("end_card"):
@@ -118,19 +128,20 @@ def setup_camera(spec, positions, lead_rig, lead_path):
     cam_data.sensor_fit = "AUTO"
     cam_data.clip_start = 0.1
     cam_data.clip_end = 300
-    cam = bpy.data.objects.new("Camera", cam_data)
+    cam = bpy.data.objects.new(name, cam_data)
     bpy.context.scene.collection.objects.link(cam)
-    bpy.context.scene.camera = cam
-    target = empty("CamTarget", (tx, 0, tz))
+    if name == "Camera" or bpy.context.scene.camera is None:
+        bpy.context.scene.camera = cam
+    target = empty(name + "Target", (tx, ty, tz))
     con = cam.constraints.new("TRACK_TO")
     con.target = target
     con.track_axis = "TRACK_NEGATIVE_Z"
     con.up_axis = "UP_Y"
 
     def cam_pos(tx_, dist_, elev_, ang=0.0):
-        return (tx_ + dist_ * math.sin(ang), -dist_ * math.cos(ang), elev_)
+        return (tx_ + dist_ * math.sin(ang), ty - dist_ * math.cos(ang), elev_)
 
-    start = dict(t=(tx, 0, tz), c=cam_pos(tx, dist, elev))
+    start = dict(t=(tx, ty, tz), c=cam_pos(tx, dist, elev))
     end = dict(start)
     if move == "dolly_in":
         start = dict(t=(tx, 0, tz), c=cam_pos(tx, dist * 1.2, elev + 0.2))
@@ -153,12 +164,35 @@ def setup_camera(spec, positions, lead_rig, lead_path):
         off = cx - positions[0][0] if positions else 0.0
         start = dict(t=(x0 + off * 0.5, y0 * 0.5, tz), c=cam_pos(x0 + off * 0.5, dist, elev))
         end = dict(t=(x1 + off * 0.5, y1 * 0.5, tz), c=cam_pos(x1 + off * 0.5, dist * 0.95, elev))
-    for frame, st in ((1, start), (n, end)):
+    for frame, st in ((f0, start), (max(f0 + 1, n), end)):
         cam.location = st["c"]
         cam.keyframe_insert("location", frame=frame)
         target.location = st["t"]
         target.keyframe_insert("location", frame=frame)
     return cam, lens
+
+
+def setup_shots(spec, positions, rigs, lead_path):
+    """Several cameras cut on timeline markers (story dialogue: cut to whoever is speaking).
+
+    spec['shots'] = [{'start','end' (seconds, scene-local), 'shot', 'move', 'focus': [char indices]}]"""
+    sc = bpy.context.scene
+    fps = spec["fps"]
+    first = None
+    lens0 = LENS
+    for k, sh in enumerate(spec["shots"]):
+        f0 = max(1, int(round(sh["start"] * fps)) + 1)
+        f1 = max(f0 + 1, int(round(sh["end"] * fps)) + 1)
+        focus = sh.get("focus") or None
+        focus_rig = rigs[focus[0]] if focus and focus[0] < len(rigs) else None
+        cam, lens = setup_camera(spec, positions, rigs[0] if rigs else None, lead_path, sh.get("shot", "medium"),
+                                 sh.get("move", "static"), f0, f1, name=f"Cam{k:02d}", focus=focus, focus_rig=focus_rig)
+        m = sc.timeline_markers.new(f"shot{k:02d}", frame=f0 if k else 1)
+        m.camera = cam
+        if first is None:
+            first, lens0 = cam, lens
+    sc.camera = first
+    return first, lens0
 
 
 def hud(cam, lens, w, h, depth=4.0):
@@ -315,6 +349,8 @@ def build_scene(spec: dict):
     rng = random.Random(seed * 31 + int(spec.get("index", 0)))
     chars = spec.get("characters", [])
     positions = _positions(len(chars))
+    if chars and all(c.get("position") for c in chars):
+        positions = [tuple(c["position"]) for c in chars]
     ctx = {"fps": spec["fps"], "frames": spec["frames"], "bpm": spec.get("bpm", 110),
            "global_start": spec.get("global_start", 0.0), "center": 0.0,
            "spread": (max(p[0] for p in positions) - min(p[0] for p in positions)) if positions else 0.0}
@@ -326,11 +362,15 @@ def build_scene(spec: dict):
         rig = characters.build_character(c["def"], f"C{i}_{c['def'].get('id', 'x')}", (pos[0], pos[1], 0))
         sc_ctx = {"fps": spec["fps"], "frames": spec["frames"], "bpm": spec.get("bpm", 110),
                   "global_start": spec.get("global_start", 0.0), "speech": spec.get("speech", [])}
-        animation.animate_character(rig, {"action": c.get("action", "idle"), "expression": c.get("expression", "happy"),
-                                          "expression_start": c.get("expression_start"),
-                                          "position": list(pos), "sings": c.get("sings", i == 0)},
+        aspec = {"action": c.get("action", "idle"), "expression": c.get("expression", "happy"),
+                 "expression_start": c.get("expression_start"), "position": list(pos), "sings": c.get("sings", i == 0)}
+        if c.get("segments"):
+            aspec["segments"] = c["segments"]
+        if "speech" in c:
+            aspec["speech"] = c["speech"]
+        animation.animate_character(rig, aspec,
                                     sc_ctx, seed=seed + i * 101 + int(spec.get("index", 0)))
-        if i == 0 and c.get("action") in ("walk", "run", "enter"):
+        if i == 0 and c.get("action") in ("walk", "run", "enter") and not c.get("segments"):
             lead_path = animation.path_for(c["action"], pos[0], pos[1], pos[0])
         if c.get("action") == "sleep":
             sleepers.append((pos[0], rig["height"]))
@@ -341,7 +381,10 @@ def build_scene(spec: dict):
             fn(ctx, rng, rigs=rigs, **{k: v for k, v in p.items() if k != "type"})
     if sleepers:
         props.zzz(ctx, sleepers)
-    cam, lens = setup_camera(spec, positions, rigs[0] if rigs else None, lead_path)
+    if spec.get("shots"):
+        cam, lens = setup_shots(spec, positions, rigs, lead_path)
+    else:
+        cam, lens = setup_camera(spec, positions, rigs[0] if rigs else None, lead_path)
     if spec.get("title_card") and spec.get("title"):
         title_card(spec, cam, lens, spec["title"])
     if spec.get("end_card"):

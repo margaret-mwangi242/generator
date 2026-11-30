@@ -108,3 +108,41 @@ def upload(video: Path, thumbnail: Path | None, meta: dict, log=print) -> dict:
         except Exception as exc:  # custom thumbnails need a verified channel
             log(f"Thumbnail not set: {exc}")
     return {"video_id": vid, "url": f"https://youtu.be/{vid}"}
+
+
+def build_story_metadata(project: dict, duration: float, aspect: str) -> dict:
+    """YouTube data for a story video: summary, moral, cast, chapters, playlist suggestion."""
+    story = project.get("story") or {}
+    title = story.get("title") or project.get("title") or "A New Story"
+    is_short = aspect == "9:16" and duration <= 180
+    cast = story.get("cast", [])
+    names = ", ".join(c["name"] for c in cast[:5])
+    tl = project.get("timeline") or {}
+    chapters = []
+    if tl.get("scenes") and duration >= 60:
+        chapters.append("0:00 Title")
+        last = 0
+        for i, sc in enumerate(story.get("scenes", [])):
+            t = int(tl["scenes"][i]["start"]) if i < len(tl["scenes"]) else 0
+            if t - last >= 30 and sc.get("title"):           # YouTube chapters must be >= 10 s apart
+                chapters.append(f"{t // 60}:{t % 60:02d} {sc['title']}")
+                last = t
+    desc = [f"{title} - an original animated story for children.", "", story.get("description", ""), "",
+            f"Lesson: {story.get('moral', '')}", f"Characters: {names}", ""]
+    if len(chapters) >= 3:
+        desc += ["Chapters:"] + chapters + [""]
+    desc += ["This story, its characters, music and animation are original works.", "Made for kids."]
+    if is_short:
+        desc.append("#Shorts")
+    tags = ["kids stories", "bedtime stories", "animated stories for kids", "3d animation for kids", "moral stories",
+            "story for toddlers", "preschool", title.lower()] + [c["name"].lower() for c in cast[:4]]
+    plot = story.get("plot", "")
+    playlist = {"brave_night": "Bedtime Stories", "sharing": "Kindness & Sharing Stories",
+                "new_friend": "Friendship Stories", "lost_home": "Animal Adventure Stories",
+                "lost_item": "Animal Adventure Stories", "surprise": "Celebration Stories",
+                "explorer": "Adventure Stories"}.get(plot, "Animated Stories")
+    yt_title = (f"{title} #Shorts" if is_short else f"{title} | Animated Story for Kids")[:100]
+    return {"title": yt_title, "description": "\n".join(desc)[:4900], "tags": list(dict.fromkeys(tags)),
+            "category_id": CATEGORY_IDS["film"], "made_for_kids": True, "privacy": "private", "is_short": is_short,
+            "suggested_keywords": tags[:10], "suggested_playlist": playlist, "audience": "Made for kids (COPPA)",
+            "language": project["settings"].get("language", "en")}

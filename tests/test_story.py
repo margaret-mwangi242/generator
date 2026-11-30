@@ -55,3 +55,71 @@ def test_editor_round_trip_and_edits():
     assert len(back["scenes"]) == len(st["scenes"]) + 1
     new = back["scenes"][1]
     assert new["environment"] == "castle" and new["lines"][1]["action"] == "jump" and new["lines"][1]["emotion"] == "surprised"
+
+
+def _timed(minutes=1, seed=3):
+    from app.content import story_timeline as ST, story_director as SD
+    st = SE.generate_story({"idea": IDEA, "duration_minutes": minutes, "seed": seed})
+    tl = ST.compute_story_timeline(st)
+    by = {}
+    for ln in tl["lines"]:
+        by.setdefault(ln["scene_index"], []).append(ln)
+    return st, tl, [SD.direct_scene(sc, tl["scenes"][i], by.get(i, []), st["cast"]) for i, sc in enumerate(st["scenes"])]
+
+
+def test_timeline_is_continuous():
+    st, tl, _ = _timed(3)
+    t = tl["title_end"]
+    for sc in tl["scenes"]:
+        assert abs(sc["start"] - t) < 1e-3
+        t = sc["end"]
+    assert tl["total"] > t
+    starts = [l["start"] for l in tl["lines"]]
+    assert starts == sorted(starts)
+
+
+def test_director_acts_and_cuts():
+    st, tl, directed = _timed(3)
+    hero = st["cast"][0]["id"]
+    enters = talks = looks = 0
+    for sc, d in zip(st["scenes"], directed):
+        assert d["cast_ids"][0] == hero
+        assert d["shots"][0]["start"] == 0.0 and d["shots"][0]["shot"] == "wide"
+        for a, b in zip(d["shots"], d["shots"][1:]):
+            assert abs(a["end"] - b["start"]) < 1e-6 and b["end"] - b["start"] >= 1.0
+        for cid, segs in d["segments"].items():
+            assert segs[0]["start"] == 0.0
+            enters += sum(1 for s in segs if s["action"] == "enter")
+            talks += sum(1 for s in segs if s["action"] == "talk")
+            looks += sum(1 for s in segs if s.get("look"))
+        # only characters who speak get lip-sync
+        speakers = {l["speaker"] for l in sc["lines"]}
+        for cid, sp in d["speech"].items():
+            assert (len(sp) > 0) == (cid in speakers)
+    assert enters >= 1 and talks >= 3 and looks >= 5
+
+
+def test_story_api_flow():
+    from fastapi.testclient import TestClient
+    from app.server import app
+    with TestClient(app) as c:
+        p = c.post("/api/projects", json={"settings": {"topic": IDEA, "mode": "story", "story_minutes": 2}}).json()
+        try:
+            r = c.post(f"/api/projects/{p['id']}/story", json={}).json()
+            assert r["story"]["scenes"] and "narrator" in r["voice_labels"]
+            assert all("pitch" in v for v in r["voice_labels"].values())
+            text = r["text"].replace("NARRATOR", "NARRATOR", 1)
+            hero = r["story"]["cast"][0]["name"].upper()
+            text = text.replace("## Scene 2", f"## Scene 2 | Added | place: snow | mood: calm\nNARRATOR: Snow began to fall.\n{hero} (surprised) [look_around]: Snow!\n\n## Scene 3", 1)
+            r2 = c.put(f"/api/projects/{p['id']}/story", json={"text": text}).json()
+            assert any(s["environment"] == "snow" for s in r2["story"]["scenes"])
+            again = c.get(f"/api/projects/{p['id']}").json()
+            assert again["mode"] == "story" and any(s["environment"] == "snow" for s in again["story"]["scenes"])
+            r3 = c.post(f"/api/projects/{p['id']}/story/scenes/2/regenerate").json()
+            assert len(r3["story"]["scenes"]) == len(r2["story"]["scenes"])
+            est = c.get(f"/api/projects/{p['id']}/estimate").json()
+            assert est["draft"]["render_minutes"] > 0 and est["hd"]["render_minutes"] > est["draft"]["render_minutes"]
+            bad = c.put(f"/api/projects/{p['id']}/story", json={"text": text.replace("[look_around]", "[fly]")})
+            assert bad.status_code == 400 and "unknown action" in bad.json()["detail"]   # clear error, nothing saved
+        finally:
+            c.delete(f"/api/projects/{p['id']}")
