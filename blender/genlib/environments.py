@@ -12,7 +12,7 @@ import bpy
 
 from . import props as P
 from .util import (box, cone, cylinder, empty, hex_rgba, ico, material, mix_hex, sphere, star_prism,
-                   stripe_material, tube_arc, no_shadow)
+                   stripe_material, tube_arc, no_shadow, text_object)
 
 TAU = 2 * math.pi
 
@@ -511,9 +511,246 @@ def env_beach(e, rng, ctx):
     cloud_layer(rng, 4)
 
 
+# ----------------------------------------------------------------------------- v2 environments
+def house(name, loc, rng, wall="#FFE7A8", roof="#E8443A", size=1.0, rot=0.0):
+    root = empty(name, loc)
+    root.scale = (size,) * 3
+    root.rotation_euler = (0, 0, rot)
+    box(name + "_w", (2.4, 2.0, 1.8), (0, 0, 0.9), (0, 0, 0), material(wall, 0.7), root, 0.04)
+    r = box(name + "_r", (1.0, 2.3, 1.0), (0, 0, 2.0), (0, math.pi / 4, 0), material(roof, 0.6), root, 0.04)
+    r.scale = (1.75, 2.25, 1.75)
+    box(name + "_d", (0.55, 0.08, 0.95), (0.4, -1.02, 0.48), (0, 0, 0), material("#8A5A30", 0.6), root, 0.03)
+    for dx in (-0.6,):
+        box(f"{name}_win{dx}", (0.5, 0.06, 0.45), (dx, -1.02, 1.1), (0, 0, 0), material("#FFF3B0", 0.3, emission=0.6), root, 0.02)
+    box(name + "_ch", (0.3, 0.3, 0.7), (0.6, 0.4, 2.3), (0, 0, 0), material("#B05A40", 0.7), root, 0.02)
+    box(name + "_fb", (0.6, 0.15, 0.15), (-0.6, -1.08, 0.82), (0, 0, 0), material("#8A5A30", 0.6), root, 0.01)
+    for k in range(3):
+        sphere(f"{name}_fl{k}", 0.07, (-0.78 + k * 0.18, -1.1, 0.95), (1, 1, 1), material(P.PALETTE[(k * 2) % 7], 0.5), root, seg=8, rings=6)
+    return root
+
+
+def env_village(e, rng, ctx):
+    ground(e["ground"])
+    hills(["#8BD15A", "#7FC75A", "#A6DB72"], rng)
+    box("road", (60, 3.2, 0.04), (0, 1.0, 0.02), (0, 0, 0), ground_material("#E8D3A8", 0.08, 2.0, "Road"), None, 0.0)
+    walls = ["#FFE7A8", "#BFE3FF", "#FFD1E8", "#D7F5C0", "#FFE0C2"]
+    roofs = ["#E8443A", "#3E8EF7", "#9B5DE5", "#FF8A1F", "#3FA33A"]
+    xs = [-11.5, -7.5, -3.6, 3.6, 7.5, 11.5]
+    for i, x in enumerate(xs):
+        house(f"house_{i}", (x, 5.6 + rng.uniform(-0.4, 0.6), 0), rng, walls[i % 5], roofs[(i + 2) % 5], rng.uniform(0.95, 1.2))
+    for i, x in enumerate((-9.5, 9.5, -14, 14)):
+        house(f"houseb_{i}", (x, 11 + rng.uniform(0, 2), 0), rng, walls[(i + 1) % 5], roofs[i % 5], 1.1, rng.uniform(-0.3, 0.3))
+    for i, x in enumerate((-5.5, 5.5, -13, 13)):
+        cylinder(f"lamp_{i}", 0.05, 2.4, (x, 2.9, 1.2), (0, 0, 0), (1, 1, 1), material("#3A3A4A", 0.4), None, seg=8)
+        sphere(f"lampg_{i}", 0.18, (x, 2.9, 2.45), (1, 1, 1), material("#FFF3B0", 0.3, emission=2.0))
+    # village well
+    cylinder("well", 0.7, 0.7, (-6.0, 2.6, 0.35), (0, 0, 0), (1, 1, 1), material("#B9B3C9", 0.8), None, seg=20)
+    cone("well_roof", 1.0, 0.6, (-6.0, 2.6, 1.9), (0, 0, math.pi / 4), (1, 1, 1), material("#E8443A", 0.5), None, seg=4)
+    for dx in (-0.55, 0.55):
+        cylinder(f"well_post{dx}", 0.05, 1.3, (-6.0 + dx, 2.6, 1.0), (0, 0, 0), (1, 1, 1), material("#8A5A30", 0.6), None, seg=6)
+    for i, (x, y) in enumerate(scatter_positions(rng, 8, (-18, 18), (8, 20))):
+        tree_round(f"tree_{i}", (x, y, 0), rng, size=rng.uniform(1.0, 1.4))
+    flower_field(rng, 18, ((-12, 12), (-2.5, 3.5)))
+    P.sun(ctx, rng)
+    cloud_layer(rng, 5)
+
+
+def env_school(e, rng, ctx):
+    box("floor", (18, 22, 0.2), (0, -3, -0.1), (0, 0, 0), ground_material(e["ground"], 0.08, 2.5, "Floor"), None, 0.0)
+    box("wall_back", (18, 0.3, 7.5), (0, 7.5, 3.75), (0, 0, 0), material("#FFF1D6", 0.85), None, 0.0)
+    box("wall_left", (0.3, 12, 7.5), (-8.5, 2, 3.75), (0, 0, 0), material("#FFE3B8", 0.85), None, 0.0)
+    box("wall_right", (0.3, 12, 7.5), (8.5, 2, 3.75), (0, 0, 0), material("#FFE3B8", 0.85), None, 0.0)
+    box("board_frame", (6.4, 0.15, 3.0), (0, 7.3, 3.6), (0, 0, 0), material("#B98A5E", 0.6), None, 0.04)
+    box("board", (6.0, 0.18, 2.6), (0, 7.27, 3.6), (0, 0, 0), material("#2F5E4A", 0.9), None, 0.0)
+    chalk = material("#FFFFFF", 0.6, emission=0.3)
+    t = text_object("board_text", "A B C   1 2 3", 0.55, 0.0, 0.0, (0, 7.15, 4.0), chalk)
+    t.rotation_euler = (math.pi / 2, 0, 0)
+    t2 = text_object("board_text2", "2 + 2 = 4", 0.45, 0.0, 0.0, (0, 7.15, 3.1), material("#FFE14D", 0.6, emission=0.3))
+    t2.rotation_euler = (math.pi / 2, 0, 0)
+    # alphabet banner
+    for i, ch in enumerate("ABCDEFGH"):
+        x = -7.0 + i * 0.6 if i < 4 else 4.9 + (i - 4) * 0.6
+        b = box(f"banner_{i}", (0.5, 0.06, 0.5), (x, 7.25, 6.2), (0, 0, 0), material(P.PALETTE[i % 7], 0.5), None, 0.03)
+        tx = text_object(f"banner_t{i}", ch, 0.36, 0.01, 0.0, (x, 7.18, 6.2), material("#FFFFFF", 0.5))
+        tx.rotation_euler = (math.pi / 2, 0, 0)
+    # desks (behind the stage)
+    desk_m = material("#FFB13B", 0.5)
+    leg_m = material("#3E8EF7", 0.4)
+    for row, y in enumerate((3.6, 5.3)):
+        for col, x in enumerate((-6.0, -3.0, 3.0, 6.0)):
+            box(f"desk_{row}_{col}", (1.6, 0.9, 0.08), (x, y, 0.75), (0, 0, 0), desk_m, None, 0.03)
+            for dx in (-0.7, 0.7):
+                for dy in (-0.35, 0.35):
+                    cylinder(f"dl_{row}_{col}_{dx}_{dy}", 0.035, 0.75, (x + dx, y + dy, 0.37), (0, 0, 0), (1, 1, 1), leg_m, None, seg=6)
+            box(f"book_{row}_{col}", (0.4, 0.3, 0.06), (x - 0.3, y, 0.82), (0, 0, 0.3), material(P.PALETTE[(row * 4 + col) % 7], 0.6), None, 0.01)
+    # globe + clock + window
+    cylinder("globe_st", 0.04, 0.7, (7.0, 6.4, 1.1), (0, 0, 0), (1, 1, 1), material("#B98A5E", 0.5), None, seg=8)
+    box("globe_tbl", (1.2, 0.8, 0.75), (7.0, 6.4, 0.37), (0, 0, 0), material("#B98A5E", 0.6), None, 0.04)
+    gl = sphere("globe", 0.35, (7.0, 6.4, 1.6), (1, 1, 1), stripe_material("#3E8EF7", "#5BD16A", 3.0, "Globe"))
+    for f in (1, ctx["frames"]):
+        gl.rotation_euler = (0, 0, 0.4 * f / ctx["fps"])
+        gl.keyframe_insert("rotation_euler", frame=f)
+    cylinder("clock", 0.45, 0.08, (5.2, 7.3, 5.3), (math.pi / 2, 0, 0), (1, 1, 1), material("#FFFFFF", 0.4), None, seg=32)
+    box("clock_h", (0.04, 0.02, 0.3), (5.2, 7.22, 5.42), (0, 0, 0), material("#222233", 0.4), None, 0.0)
+    box("clock_m", (0.25, 0.02, 0.04), (5.32, 7.22, 5.3), (0, 0, 0), material("#222233", 0.4), None, 0.0)
+    box("window", (2.6, 0.2, 2.2), (-6.0, 7.3, 3.6), (0, 0, 0), material("#8FD3FF", 0.4, emission=1.0), None, 0.02)
+    point_light((0, -2.5, 5.0), 260, "#FFF0DA", 1.5)
+
+
+def env_mountains(e, rng, ctx):
+    ground(e["ground"])
+    snow = material("#FFFFFF", 0.6)
+    for i, (x, y, r, h) in enumerate([(-18, 30, 9, 13), (-6, 36, 11, 17), (8, 32, 10, 14), (20, 28, 8, 11), (-26, 24, 6, 8), (28, 34, 9, 12)]):
+        col = ["#7E8FB3", "#8C9CC2", "#6F82A8"][i % 3]
+        cone(f"mtn_{i}", r, h, (x, y, h / 2 - 0.5), (0, 0, rng.uniform(0, 1)), (1, 1, 1), material(col, 0.8), None, seg=10)
+        cone(f"mtn_snow_{i}", r * 0.36, h * 0.36, (x, y, h - 0.5 - h * 0.18 + 0.05), (0, 0, rng.uniform(0, 1)), (1, 1, 1), snow, None, seg=10)
+    hills(["#6CC24A", "#5BB548", "#7FD06A"], rng, 14, 22, 6)
+    river = box("river", (60, 2.0, 0.05), (0, 9.5, 0.03), (0, 0, 0.08), material("#3EA6F7", 0.15, coat=0.8), None, 0.0)
+    for i, (x, y) in enumerate(scatter_positions(rng, 18, (-18, 18), (-3, 16))):
+        tree_pine(f"pine_{i}", (x, y, 0), rng, rng.choice(["#2F9E5A", "#2B8A4E"]), rng.uniform(0.9, 1.6))
+    rock = material("#9C98B0", 0.85)
+    for i, (x, y) in enumerate(scatter_positions(rng, 8, (-10, 10), (-2.5, 6), (4.2, 1.5), 1.2)):
+        ico(f"rock_{i}", rng.uniform(0.3, 0.6), (x, y, 0.15), (1.3, 1, 0.7), rock, None, subdiv=1, smooth=False)
+    flower_field(rng, 12, ((-11, 11), (-2, 6)))
+    P.sun(ctx, rng)
+    cloud_layer(rng, 6)
+
+
+def env_castle(e, rng, ctx):
+    ground(e["ground"])
+    hills(["#9BE08A", "#B5E89A", "#C9B6FF"], rng)
+    stone = material("#E9E2F7", 0.7)
+    roof = material("#9B5DE5", 0.5, coat=0.4)
+    cx, cy = 0.0, 14.0
+    box("castle_wall", (12, 1.4, 4.0), (cx, cy, 2.0), (0, 0, 0), stone, None, 0.05)
+    for i in range(12):
+        box(f"crenel_{i}", (0.6, 1.4, 0.6), (cx - 5.5 + i, cy, 4.3), (0, 0, 0), stone, None, 0.03)
+    for i, x in enumerate((-6.5, -2.2, 2.2, 6.5)):
+        tall = 7.5 if abs(x) < 3 else 6.0
+        cylinder(f"tower_{i}", 1.1, tall, (cx + x, cy, tall / 2), (0, 0, 0), (1, 1, 1), stone, None, seg=24)
+        cone(f"tower_roof_{i}", 1.4, 2.6, (cx + x, cy, tall + 1.3), (0, 0, 0), (1, 1, 1), roof, None, seg=24)
+        cylinder(f"flagpole_{i}", 0.03, 1.0, (cx + x, cy, tall + 3.0), (0, 0, 0), (1, 1, 1), material("#FFFFFF", 0.5), None, seg=6)
+        box(f"flag_{i}", (0.6, 0.03, 0.35), (cx + x + 0.32, cy, tall + 3.3), (0, 0, 0), material(P.PALETTE[i * 2 % 7], 0.5), None, 0.0)
+        box(f"twin_{i}", (0.45, 0.1, 0.8), (cx + x, cy - 1.08, tall - 1.6), (0, 0, 0), material("#FFF3B0", 0.3, emission=0.8), None, 0.02)
+    box("gate", (2.2, 0.2, 2.6), (cx, cy - 0.72, 1.3), (0, 0, 0), material("#8A5A30", 0.6), None, 0.05)
+    box("castle_path", (3.0, 12, 0.04), (cx, 7.5, 0.02), (0, 0, 0), ground_material("#F2D9A0", 0.08, 2.0, "Path"), None, 0.0)
+    cols = ["#FF4D4D", "#FF9F1C", "#FFE14D", "#5BD16A", "#3EC1F7", "#9B5DE5"]
+    for i, c in enumerate(cols):
+        tube_arc(f"crainbow_{i}", 9.0 - i * 0.35, 0.18, 0, math.pi, (cx + 6, cy + 8, 0), (0, 0, 0),
+                 material(c, 0.5, emission=0.35), None, nu=48, nv=8)
+    for i, (x, y) in enumerate(scatter_positions(rng, 8, (-10, 10), (-2.5, 7), (4.0, 1.5), 1.2)):
+        mushroom(f"mush_{i}", (x, y, 0), rng, rng.uniform(0.7, 1.2), rng.choice(["#C77DFF", "#FF5C8A", "#3EC1F7"]))
+    for i, (x, y) in enumerate(scatter_positions(rng, 8, (-18, 18), (6, 18), (6.5, 6.0))):
+        tree_round(f"ctree_{i}", (x, y, 0), rng, rng.choice(["#7FD06A", "#C77DFF", "#FF8FBF"]), size=rng.uniform(1.0, 1.4))
+    m = material("#FFF07A", 0.4, emission=5.0)
+    for i in range(16):
+        sp = ico(f"sparkle_{i}", 0.05, (0, 0, 0), (1, 1, 1), m, None, subdiv=1)
+        no_shadow(sp)
+        x0, y0, z0 = rng.uniform(-6, 6), rng.uniform(0.5, 6), rng.uniform(0.8, 3.5)
+        ph = rng.uniform(0, TAU)
+        for f in range(1, ctx["frames"] + 1, 3):
+            t = (f - 1) / ctx["fps"]
+            sp.location = (x0 + 0.4 * math.sin(t * 0.8 + ph), y0, z0 + 0.4 * math.sin(t * 1.2 + ph))
+            sp.keyframe_insert("location", frame=f)
+    cloud_layer(rng, 5, "#FFE3F5")
+
+
+def snowman(name, loc, size=1.0):
+    root = empty(name, loc)
+    root.scale = (size,) * 3
+    w = material("#FFFFFF", 0.6)
+    sphere(name + "_b", 0.6, (0, 0, 0.55), (1, 1, 0.95), w, root)
+    sphere(name + "_m", 0.45, (0, 0, 1.35), (1, 1, 0.95), w, root)
+    sphere(name + "_h", 0.33, (0, 0, 1.95), (1, 1, 1), w, root)
+    cone(name + "_n", 0.07, 0.35, (0, -0.42, 1.95), (-math.pi / 2, 0, 0), (1, 1, 1), material("#FF8A1F", 0.5), root, seg=10)
+    for s in (1, -1):
+        sphere(f"{name}_e{s}", 0.04, (s * 0.12, -0.29, 2.05), (1, 1, 1), material("#222233", 0.3), root, seg=8, rings=6)
+    cylinder(name + "_hat", 0.26, 0.4, (0, 0, 2.35), (0, 0, 0), (1, 1, 1), material("#2B2B33", 0.5), root, seg=16)
+    cylinder(name + "_brim", 0.38, 0.05, (0, 0, 2.17), (0, 0, 0), (1, 1, 1), material("#2B2B33", 0.5), root, seg=16)
+    tube_arc(name + "_scarf", 0.33, 0.07, 0, TAU, (0, 0, 1.68), (0, 0, 0), material("#E8443A", 0.6), root, plane="XY")
+    return root
+
+
+def env_snow(e, rng, ctx):
+    ground(e["ground"])
+    hills(["#F4F8FF", "#E6EEFA", "#FFFFFF"], rng)
+    for i, (x, y) in enumerate(scatter_positions(rng, 16, (-18, 18), (-3, 18))):
+        tr = tree_pine(f"pine_{i}", (x, y, 0), rng, "#2B8A4E", rng.uniform(0.9, 1.5))
+        cone(f"pine_snow_{i}", 0.55, 0.5, (0, 0, 2.35), (0, 0, 0), (1, 1, 1), material("#FFFFFF", 0.6), tr, seg=16)
+    snowman("snowman", (5.6, 2.4, 0), 1.0)
+    sphere("igloo", 1.6, (-7.0, 5.0, 0), (1, 1, 0.75), stripe_material("#FFFFFF", "#E2EEFF", 6.0, "Igloo"))
+    cylinder("igloo_door", 0.6, 1.0, (-7.0, 3.6, 0.45), (math.pi / 2, 0, 0), (1, 1, 0.9), material("#BFD7FF", 0.5), None, seg=20)
+    cylinder("pond", 2.4, 0.04, (6.0, 8.0, 0.02), (0, 0, 0), (1.4, 1, 1), material("#BFE9FF", 0.05, coat=1.0), None, seg=40, smooth=False)
+    m = material("#FFFFFF", 0.5, emission=0.6)
+    for i in range(60):
+        fl = ico(f"snowflake_{i}", rng.uniform(0.03, 0.06), (0, 0, 0), (1, 1, 1), m, None, subdiv=1)
+        no_shadow(fl)
+        x, y = rng.uniform(-8, 8), rng.uniform(-2, 8)
+        off, sp = rng.uniform(0, 6), rng.uniform(0.4, 0.8)
+        for f in range(1, ctx["frames"] + 1, 2):
+            t = (f - 1) / ctx["fps"]
+            z = 6.0 - ((off + sp * t) % 6.0)
+            fl.location = (x + 0.2 * math.sin(t + i), y, z)
+            fl.keyframe_insert("location", frame=f)
+    cloud_layer(rng, 4, "#F4F8FF")
+
+
+def env_ocean(e, rng, ctx):
+    sea = bpy.data.materials.new("Ocean")
+    sea.diffuse_color = hex_rgba("#1F9BE0")
+    nt = sea.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = hex_rgba("#1F9BE0")
+    bsdf.inputs["Roughness"].default_value = 0.12
+    bsdf.inputs["Coat Weight"].default_value = 0.7
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.inputs["Scale"].default_value = 1.2
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.3
+    nt.links.new(wave.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    cylinder("ocean", 120, 0.2, (0, 20, -0.25), (0, 0, 0), (1, 1, 1), sea, None, seg=64, smooth=False)
+    wood = material("#B98A5E", 0.7)
+    box("dock", (9.0, 5.0, 0.25), (0, 0.3, -0.125), (0, 0, 0), stripe_material("#B98A5E", "#A57549", 5.0, "Planks"), None, 0.03)
+    for x in (-4.3, -1.5, 1.5, 4.3):
+        for y in (-2.0, 2.6):
+            cylinder(f"post_{x}_{y}", 0.15, 1.6, (x, y, -0.3), (0, 0, 0), (1, 1, 1), wood, None, seg=10)
+    # sailboat bobbing
+    boat = empty("boat", (6.5, 9.0, 0))
+    box("hull", (3.0, 1.1, 0.7), (0, 0, 0.1), (0, 0, 0), material("#E8443A", 0.4, coat=0.5), boat, 0.2)
+    cylinder("mast", 0.06, 3.2, (0, 0, 1.9), (0, 0, 0), (1, 1, 1), material("#FFFFFF", 0.5), boat, seg=8)
+    cone("sail", 1.2, 2.6, (0.55, 0, 1.9), (0, 0, 0), (1, 0.06, 1), material("#FFFFFF", 0.6), boat, seg=3)
+    for f in range(1, ctx["frames"] + 1, 3):
+        t = (f - 1) / ctx["fps"]
+        boat.location = (6.5 + 0.15 * t, 9.0, 0.08 * math.sin(t * 1.6))
+        boat.rotation_euler = (0.05 * math.sin(t * 1.3), 0.06 * math.sin(t * 1.1), 0)
+        boat.keyframe_insert("location", frame=f)
+        boat.keyframe_insert("rotation_euler", frame=f)
+    # island with lighthouse
+    sphere("island", 4.0, (-12, 26, -2.4), (1.5, 1.0, 0.75), ground_material("#F7DFA0", 0.08, 1.0, "Island"))
+    palm("ipalm", (-13.5, 25.5, 0.5), rng, 1.2)
+    cylinder("lighthouse", 0.9, 6.5, (-9.5, 27, 3.0), (0, 0, 0), (1, 1, 1), stripe_material("#FFFFFF", "#E8443A", 4.0, "LH"), None, seg=24, radius2=0.6)
+    sphere("lh_light", 0.6, (-9.5, 27, 6.6), (1, 1, 1), material("#FFF3B0", 0.3, emission=3.0))
+    gull_m = material("#FFFFFF", 0.5)
+    for i in range(4):
+        g = empty(f"gull_{i}", (0, 0, 0))
+        for s in (1, -1):
+            sphere(f"gull_w{i}_{s}", 0.25, (s * 0.22, 0, 0), (1.2, 0.3, 0.08), gull_m, g, rot=(0, s * 0.3, 0), seg=10, rings=6)
+        no_shadow(g)
+        x0, z0, sp = rng.uniform(-10, 10), rng.uniform(5, 8), rng.uniform(0.6, 1.0)
+        for f in range(1, ctx["frames"] + 1, 2):
+            t = (f - 1) / ctx["fps"]
+            g.location = (x0 + sp * t, 14 + 2 * math.sin(t * 0.3 + i), z0 + 0.3 * math.sin(t * 2 + i))
+            g.keyframe_insert("location", frame=f)
+    P.sun(ctx, rng)
+    cloud_layer(rng, 5)
+
+
+
 BUILDERS = {"forest": env_forest, "garden": env_garden, "farm": env_farm, "underwater": env_underwater,
             "playground": env_playground, "bedroom": env_bedroom, "candy": env_candy, "jungle": env_jungle,
-            "space": env_space, "beach": env_beach}
+            "space": env_space, "beach": env_beach, "village": env_village, "school": env_school,
+            "mountains": env_mountains, "castle": env_castle, "snow": env_snow, "ocean": env_ocean}
 
 
 def build_environment(e: dict, ctx: dict, seed: int = 1, night: bool = False):
@@ -526,7 +763,7 @@ def build_environment(e: dict, ctx: dict, seed: int = 1, night: bool = False):
         top, horizon = "#0E1440", "#3A3F8F"
         e["window"] = "#1C2A6B"
         e["night"] = True
-    world_strength = {"day": 1.0, "indoor": 0.75, "underwater": 0.55, "space": 0.35, "night": 0.45}.get(tod, 1.0)
+    world_strength = {"day": 1.0, "snow": 0.9, "indoor": 0.75, "underwater": 0.55, "space": 0.35, "night": 0.45}.get(tod, 1.0)
     setup_world(top, horizon, world_strength)
     if tod == "night":
         sun_light(0.9, "#9FB4FF", 40, -30, 10)

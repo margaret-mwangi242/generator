@@ -104,3 +104,23 @@ def test_counting_overlays():
     for sc in sb["scenes"]:
         for o in sc["overlays"]:
             assert 0 <= o["start"] < sc["duration"]
+
+
+@pytest.mark.parametrize("topic", ["a happy bunny", "counting ducks", "dance party in space", "bedtime panda"])
+def test_camera_variety(topic):
+    s = {"topic": topic, "duration": 120, "seed": 3}
+    sb = SB.build_storyboard(R.generate_lyrics(s), s)
+    cams = [(sc["camera"]["shot"], sc["camera"]["move"]) for sc in sb["scenes"]]
+    for a, b in zip(cams, cams[1:]):
+        assert a != b
+    shots = [c[0] for c in cams]
+    for a, b, c in zip(shots, shots[1:], shots[2:]):
+        assert not (a == b == c)
+    assert len(set(shots)) >= 3
+
+
+def test_new_environments_detected():
+    for topic, env in [("a walk through the village", "village"), ("first day at school", "school"),
+                       ("climbing the mountain", "mountains"), ("the princess and the castle", "castle"),
+                       ("building a snowman in winter", "snow"), ("sailing a boat to the lighthouse", "ocean")]:
+        assert R.analyze_topic({"topic": topic})["environment"] == env, topic

@@ -1,34 +1,410 @@
 {
   "environments": [
-    {"id": "forest", "name": "Magical Forest", "place": "magic forest", "place_desc": "magic forest, so green and bright",
-     "sky_top": "#5FB8FF", "sky_horizon": "#CFF3FF", "ground": "#5CC26A", "accent": "#C77DFF", "time_of_day": "day",
-     "tags": ["trees", "mushrooms", "butterflies"], "keywords": ["forest", "woods", "tree", "trees", "magic", "magical", "fairy"]},
-    {"id": "garden", "name": "Colorful Garden", "place": "garden", "place_desc": "flower garden",
-     "sky_top": "#58B6FF", "sky_horizon": "#E3F6FF", "ground": "#79D45A", "accent": "#FF6FA8", "time_of_day": "day",
-     "tags": ["flowers", "butterflies"], "keywords": ["garden", "flower", "flowers", "bloom", "petal"]},
-    {"id": "farm", "name": "Happy Farm", "place": "farm", "place_desc": "sunny farm",
-     "sky_top": "#62B8F5", "sky_horizon": "#FFF2CF", "ground": "#8BD15A", "accent": "#E84A3A", "time_of_day": "day",
-     "tags": ["barn", "fence", "haybales"], "keywords": ["farm", "barn", "tractor", "cow", "pig", "hen", "sheep"]},
-    {"id": "underwater", "name": "Underwater World", "place": "deep blue sea", "place_desc": "deep blue sea",
-     "sky_top": "#0E4A8F", "sky_horizon": "#2EC4E6", "ground": "#F2D9A0", "accent": "#FF7A59", "time_of_day": "underwater",
-     "tags": ["fish", "bubbles", "coral"], "keywords": ["sea", "ocean", "underwater", "fish", "swim", "whale", "coral", "mermaid"]},
-    {"id": "playground", "name": "Fantasy Playground", "place": "playground", "place_desc": "playground",
-     "sky_top": "#6EC1FF", "sky_horizon": "#FFE9F5", "ground": "#7FD3A0", "accent": "#FFB13B", "time_of_day": "day",
-     "tags": ["slide", "swings", "balls"], "keywords": ["playground", "park", "slide", "swing", "play", "school"]},
-    {"id": "bedroom", "name": "Cozy Bedroom", "place": "cozy room", "place_desc": "cozy little room",
-     "sky_top": "#A8C8FF", "sky_horizon": "#FFE8D6", "ground": "#D9A86C", "accent": "#7C9CFF", "time_of_day": "indoor",
-     "tags": ["bed", "toys", "window"], "keywords": ["bedroom", "bed", "room", "home", "house", "toys", "pillow"]},
-    {"id": "candy", "name": "Candy World", "place": "candy land", "place_desc": "sweet candy land",
-     "sky_top": "#FF9AD5", "sky_horizon": "#FFF0F7", "ground": "#FFC2E2", "accent": "#7DE3FF", "time_of_day": "day",
-     "tags": ["lollipops", "candycanes", "gumdrops"], "keywords": ["candy", "sweet", "sweets", "lollipop", "cake", "cupcake", "sugar"]},
-    {"id": "jungle", "name": "Jungle Adventure", "place": "jungle", "place_desc": "jungle, so wild and green",
-     "sky_top": "#3FAE9C", "sky_horizon": "#E2FFD6", "ground": "#3F9E46", "accent": "#FF8A1F", "time_of_day": "day",
-     "tags": ["palms", "vines", "bigleaves"], "keywords": ["jungle", "safari", "wild", "vine", "rainforest"]},
-    {"id": "space", "name": "Space Adventure", "place": "outer space", "place_desc": "starry outer space",
-     "sky_top": "#0B0B2E", "sky_horizon": "#3B2A7A", "ground": "#B7B3C9", "accent": "#FFD84D", "time_of_day": "space",
-     "tags": ["planets", "stars", "rocket"], "keywords": ["space", "moon", "rocket", "planet", "planets", "astronaut", "galaxy", "stars"]},
-    {"id": "beach", "name": "Sunny Beach", "place": "sunny beach", "place_desc": "sunny sandy beach",
-     "sky_top": "#3FA9F5", "sky_horizon": "#FFF6D9", "ground": "#F7DFA0", "accent": "#FF6B6B", "time_of_day": "day",
-     "tags": ["palms", "umbrella", "sandcastle"], "keywords": ["beach", "sand", "seaside", "shell", "shells", "waves", "summer", "sandcastle"]}
+    {
+      "id": "forest",
+      "name": "Magical Forest",
+      "place": "magic forest",
+      "place_desc": "magic forest, so green and bright",
+      "sky_top": "#5FB8FF",
+      "sky_horizon": "#CFF3FF",
+      "ground": "#5CC26A",
+      "accent": "#C77DFF",
+      "time_of_day": "day",
+      "tags": [
+        "trees",
+        "mushrooms",
+        "butterflies"
+      ],
+      "keywords": [
+        "forest",
+        "woods",
+        "tree",
+        "trees",
+        "magic",
+        "magical",
+        "fairy"
+      ]
+    },
+    {
+      "id": "garden",
+      "name": "Colorful Garden",
+      "place": "garden",
+      "place_desc": "flower garden",
+      "sky_top": "#58B6FF",
+      "sky_horizon": "#E3F6FF",
+      "ground": "#79D45A",
+      "accent": "#FF6FA8",
+      "time_of_day": "day",
+      "tags": [
+        "flowers",
+        "butterflies"
+      ],
+      "keywords": [
+        "garden",
+        "flower",
+        "flowers",
+        "bloom",
+        "petal"
+      ]
+    },
+    {
+      "id": "farm",
+      "name": "Happy Farm",
+      "place": "farm",
+      "place_desc": "sunny farm",
+      "sky_top": "#62B8F5",
+      "sky_horizon": "#FFF2CF",
+      "ground": "#8BD15A",
+      "accent": "#E84A3A",
+      "time_of_day": "day",
+      "tags": [
+        "barn",
+        "fence",
+        "haybales"
+      ],
+      "keywords": [
+        "farm",
+        "barn",
+        "tractor",
+        "cow",
+        "pig",
+        "hen",
+        "sheep"
+      ]
+    },
+    {
+      "id": "underwater",
+      "name": "Underwater World",
+      "place": "deep blue sea",
+      "place_desc": "deep blue sea",
+      "sky_top": "#0E4A8F",
+      "sky_horizon": "#2EC4E6",
+      "ground": "#F2D9A0",
+      "accent": "#FF7A59",
+      "time_of_day": "underwater",
+      "tags": [
+        "fish",
+        "bubbles",
+        "coral"
+      ],
+      "keywords": [
+        "sea",
+        "ocean",
+        "underwater",
+        "fish",
+        "swim",
+        "whale",
+        "coral",
+        "mermaid"
+      ]
+    },
+    {
+      "id": "playground",
+      "name": "Fantasy Playground",
+      "place": "playground",
+      "place_desc": "playground",
+      "sky_top": "#6EC1FF",
+      "sky_horizon": "#FFE9F5",
+      "ground": "#7FD3A0",
+      "accent": "#FFB13B",
+      "time_of_day": "day",
+      "tags": [
+        "slide",
+        "swings",
+        "balls"
+      ],
+      "keywords": [
+        "playground",
+        "park",
+        "slide",
+        "swing",
+        "play"
+      ]
+    },
+    {
+      "id": "bedroom",
+      "name": "Cozy Bedroom",
+      "place": "cozy room",
+      "place_desc": "cozy little room",
+      "sky_top": "#A8C8FF",
+      "sky_horizon": "#FFE8D6",
+      "ground": "#D9A86C",
+      "accent": "#7C9CFF",
+      "time_of_day": "indoor",
+      "tags": [
+        "bed",
+        "toys",
+        "window"
+      ],
+      "keywords": [
+        "bedroom",
+        "bed",
+        "room",
+        "home",
+        "house",
+        "toys",
+        "pillow"
+      ]
+    },
+    {
+      "id": "candy",
+      "name": "Candy World",
+      "place": "candy land",
+      "place_desc": "sweet candy land",
+      "sky_top": "#FF9AD5",
+      "sky_horizon": "#FFF0F7",
+      "ground": "#FFC2E2",
+      "accent": "#7DE3FF",
+      "time_of_day": "day",
+      "tags": [
+        "lollipops",
+        "candycanes",
+        "gumdrops"
+      ],
+      "keywords": [
+        "candy",
+        "sweet",
+        "sweets",
+        "lollipop",
+        "cake",
+        "cupcake",
+        "sugar"
+      ]
+    },
+    {
+      "id": "jungle",
+      "name": "Jungle Adventure",
+      "place": "jungle",
+      "place_desc": "jungle, so wild and green",
+      "sky_top": "#3FAE9C",
+      "sky_horizon": "#E2FFD6",
+      "ground": "#3F9E46",
+      "accent": "#FF8A1F",
+      "time_of_day": "day",
+      "tags": [
+        "palms",
+        "vines",
+        "bigleaves"
+      ],
+      "keywords": [
+        "jungle",
+        "safari",
+        "wild",
+        "vine",
+        "rainforest"
+      ]
+    },
+    {
+      "id": "space",
+      "name": "Space Adventure",
+      "place": "outer space",
+      "place_desc": "starry outer space",
+      "sky_top": "#0B0B2E",
+      "sky_horizon": "#3B2A7A",
+      "ground": "#B7B3C9",
+      "accent": "#FFD84D",
+      "time_of_day": "space",
+      "tags": [
+        "planets",
+        "stars",
+        "rocket"
+      ],
+      "keywords": [
+        "space",
+        "moon",
+        "rocket",
+        "planet",
+        "planets",
+        "astronaut",
+        "galaxy",
+        "stars"
+      ]
+    },
+    {
+      "id": "beach",
+      "name": "Sunny Beach",
+      "place": "sunny beach",
+      "place_desc": "sunny sandy beach",
+      "sky_top": "#3FA9F5",
+      "sky_horizon": "#FFF6D9",
+      "ground": "#F7DFA0",
+      "accent": "#FF6B6B",
+      "time_of_day": "day",
+      "tags": [
+        "palms",
+        "umbrella",
+        "sandcastle"
+      ],
+      "keywords": [
+        "beach",
+        "sand",
+        "seaside",
+        "shell",
+        "shells",
+        "waves",
+        "summer",
+        "sandcastle"
+      ]
+    },
+    {
+      "id": "village",
+      "name": "Cartoon Village",
+      "place": "little village",
+      "place_desc": "cozy little village",
+      "sky_top": "#5DB4F5",
+      "sky_horizon": "#FFF1D6",
+      "ground": "#86D063",
+      "accent": "#E8443A",
+      "time_of_day": "day",
+      "tags": [
+        "houses",
+        "road",
+        "well"
+      ],
+      "keywords": [
+        "village",
+        "town",
+        "street",
+        "houses",
+        "neighbour",
+        "neighbor",
+        "shop",
+        "market"
+      ]
+    },
+    {
+      "id": "school",
+      "name": "Happy Classroom",
+      "place": "classroom",
+      "place_desc": "bright classroom",
+      "sky_top": "#A8C8FF",
+      "sky_horizon": "#FFE8D6",
+      "ground": "#D9A86C",
+      "accent": "#3E8EF7",
+      "time_of_day": "indoor",
+      "tags": [
+        "desks",
+        "blackboard",
+        "globe"
+      ],
+      "keywords": [
+        "school",
+        "classroom",
+        "teacher",
+        "class",
+        "lesson",
+        "learn",
+        "kindergarten"
+      ]
+    },
+    {
+      "id": "mountains",
+      "name": "Mountain Valley",
+      "place": "mountains",
+      "place_desc": "tall mountain valley",
+      "sky_top": "#4FA6F0",
+      "sky_horizon": "#E6F6FF",
+      "ground": "#6CC24A",
+      "accent": "#3EA6F7",
+      "time_of_day": "day",
+      "tags": [
+        "mountains",
+        "river",
+        "pines"
+      ],
+      "keywords": [
+        "mountain",
+        "mountains",
+        "hill",
+        "climb",
+        "valley",
+        "river",
+        "camping",
+        "hike"
+      ]
+    },
+    {
+      "id": "castle",
+      "name": "Magic Castle",
+      "place": "magic castle",
+      "place_desc": "magical fairy castle",
+      "sky_top": "#B58CFF",
+      "sky_horizon": "#FFE3F5",
+      "ground": "#9BE08A",
+      "accent": "#9B5DE5",
+      "time_of_day": "day",
+      "tags": [
+        "castle",
+        "rainbow",
+        "sparkles"
+      ],
+      "keywords": [
+        "castle",
+        "princess",
+        "prince",
+        "king",
+        "queen",
+        "fairy",
+        "dragon",
+        "kingdom",
+        "wizard",
+        "magic"
+      ]
+    },
+    {
+      "id": "snow",
+      "name": "Snowy Land",
+      "place": "snowy land",
+      "place_desc": "sparkly snowy land",
+      "sky_top": "#9CC9F5",
+      "sky_horizon": "#F4F8FF",
+      "ground": "#F7FAFF",
+      "accent": "#E8443A",
+      "time_of_day": "snow",
+      "tags": [
+        "snowman",
+        "igloo",
+        "snowflakes"
+      ],
+      "keywords": [
+        "snow",
+        "snowy",
+        "winter",
+        "snowman",
+        "ice",
+        "cold",
+        "christmas",
+        "penguin",
+        "sled"
+      ]
+    },
+    {
+      "id": "ocean",
+      "name": "Ocean Dock",
+      "place": "seaside dock",
+      "place_desc": "sunny ocean dock",
+      "sky_top": "#3FA9F5",
+      "sky_horizon": "#E9F8FF",
+      "ground": "#B98A5E",
+      "accent": "#E8443A",
+      "time_of_day": "day",
+      "tags": [
+        "boat",
+        "lighthouse",
+        "seagulls"
+      ],
+      "keywords": [
+        "boat",
+        "ocean",
+        "sail",
+        "ship",
+        "lighthouse",
+        "harbor",
+        "harbour",
+        "dock",
+        "pirate",
+        "seagull"
+      ]
+    }
   ]
 }

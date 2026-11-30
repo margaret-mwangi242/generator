@@ -200,10 +200,42 @@ def build_storyboard(lyrics: dict, settings: dict) -> dict:
         "props": [{"type": "hearts"}], "overlays": [], "title_card": False, "end_card": True,
         "description": f"{lead_name} and friends wave goodbye.",
     })
+    diversify_cameras(scenes)
     for i, s in enumerate(scenes):
         s["index"] = i + 1
         s["id"] = f"scene_{i + 1:02d}"
     return {"category": category, "characters": chars, "environment": env_id, "scenes": scenes}
+
+
+SHOT_CYCLE = ["medium", "close", "wide", "low", "high"]
+MOVE_CYCLE = ["dolly_in", "pan_right", "orbit", "crane_up", "pan_left", "dolly_out", "static"]
+
+
+def diversify_cameras(scenes: list[dict]) -> list[dict]:
+    """Camera direction rules: never repeat the previous scene's shot AND movement, never use
+    the same shot type three times running, and keep 'follow' only for walking/running."""
+    prev, prev2 = None, None
+    for i, sc in enumerate(scenes):
+        cam = sc.setdefault("camera", {"shot": "medium", "move": "static"})
+        if cam.get("locked"):
+            prev2, prev = prev, (cam["shot"], cam["move"])
+            continue
+        moving = any(c.get("action") in ("walk", "run", "enter") for c in sc.get("characters", []))
+        if cam.get("move") == "follow" and not moving:
+            cam["move"] = "dolly_in"
+        k = 0
+        while prev and ((cam["shot"], cam["move"]) == prev or (prev2 and cam["shot"] == prev[0] == prev2[0])):
+            if cam["shot"] == prev[0]:
+                cam["shot"] = SHOT_CYCLE[(SHOT_CYCLE.index(cam["shot"]) + 1 + k) % len(SHOT_CYCLE)]                     if cam["shot"] in SHOT_CYCLE else "medium"
+            else:
+                cam["move"] = MOVE_CYCLE[(i + k) % len(MOVE_CYCLE)]
+            k += 1
+            if k > 12:
+                break
+        if cam["shot"] == "close" and cam["move"] in ("orbit", "crane_up"):
+            cam["move"] = "dolly_in"
+        prev2, prev = prev, (cam["shot"], cam["move"])
+    return scenes
 
 
 def apply_timeline(storyboard: dict, timeline: dict, transition_seconds: float = 0.5) -> dict:

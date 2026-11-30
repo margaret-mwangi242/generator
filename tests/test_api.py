@@ -25,7 +25,9 @@ def test_library(client):
     chars = client.get("/api/library/characters").json()
     assert {c["id"] for c in chars} >= {"bunny", "teddy", "cat", "dog", "duck", "elephant", "monkey", "lion",
                                         "giraffe", "frog", "panda", "girl", "boy"}
-    assert len(client.get("/api/library/environments").json()) == 10
+    envs = {e["id"] for e in client.get("/api/library/environments").json()}
+    assert envs >= {"forest", "garden", "farm", "underwater", "playground", "bedroom", "candy", "jungle", "space", "beach",
+                    "village", "school", "mountains", "castle", "snow", "ocean"}
 
 
 def test_project_lifecycle(client):
