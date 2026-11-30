@@ -32,9 +32,13 @@ def estimate_speech_seconds(text: str, rate: int = 0) -> float:
     return base * (1.0 - 0.07 * rate)
 
 
+VOICE_OFFSET = 0.05   # narration starts this long after the line's downbeat (see mixer.mix)
+
+
 def compute_timeline(lyrics: dict, style: str = "playful", speech: list[float] | None = None,
-                     age_group: str = "3-5") -> dict:
-    """speech: measured narration length of every line (seconds) or None for estimates."""
+                     age_group: str = "3-5", speech_detail: list[dict] | None = None) -> dict:
+    """speech: measured narration length of every line (seconds) or None for estimates.
+    speech_detail: per line {'words','visemes'} timing from the speech engine (optional)."""
     st = MUSIC_STYLES.get(style, MUSIC_STYLES["playful"])
     lines = all_lines(lyrics)
     durs = speech if speech and len(speech) == len(lines) else [estimate_speech_seconds(l["text"]) for l in lines]
@@ -62,6 +66,10 @@ def compute_timeline(lyrics: dict, style: str = "playful", speech: list[float] |
             "line_in_section": l["line_in_section"], "start": round(t, 4), "bars": bars,
             "end": round(t + bars * bar, 4), "speech": round(d, 3), "syllables": count_syllables(l["text"]),
         })
+        if speech_detail and i < len(speech_detail) and speech_detail[i]:
+            det = speech_detail[i]
+            out_lines[-1]["words"] = det.get("words") or []
+            out_lines[-1]["visemes"] = det.get("visemes") or []
         t += bars * bar
     total = t + OUTRO_BARS * bar
     return {"bpm": bpm, "beats_per_bar": beats, "bar_seconds": round(bar, 5), "intro_bars": INTRO_BARS,

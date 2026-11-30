@@ -218,9 +218,14 @@ def apply_timeline(storyboard: dict, timeline: dict, transition_seconds: float =
             ls = max(0, min(s["line_start"], len(tl_lines) - 1))
             le = max(ls, min(s["line_end"], len(tl_lines) - 1))
             start, end = tl_lines[ls]["start"], tl_lines[le]["end"]
-            s["speech"] = [{"start": round(tl_lines[i]["start"] - start, 4),
-                            "end": round(tl_lines[i]["start"] - start + tl_lines[i]["speech"], 4),
-                            "syllables": tl_lines[i]["syllables"]} for i in range(ls, le + 1)]
+            s["speech"] = []
+            for i in range(ls, le + 1):
+                ln = tl_lines[i]
+                v0 = ln["start"] - start + 0.05          # narration is placed 50 ms after the downbeat
+                seg = {"start": round(v0, 4), "end": round(v0 + ln["speech"], 4), "syllables": ln["syllables"]}
+                if ln.get("visemes"):
+                    seg["visemes"] = [{"t": round(v0 + v["t"], 3), "d": v["d"], "v": v["v"]} for v in ln["visemes"]]
+                s["speech"].append(seg)
             ovs = s.get("overlays", [])
             for ov in ovs:
                 li = min(max(ov.get("line", ls), ls), le)

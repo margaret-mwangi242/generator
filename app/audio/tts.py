@@ -24,17 +24,32 @@ PS_SCRIPT = r"""
 param([string]$manifest)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
+# Records word boundaries and visemes (mouth shapes) with their audio positions.
+Add-Type -ReferencedAssemblies System.Speech -TypeDefinition @"
+using System; using System.Collections.Generic; using System.Speech.Synthesis;
+public class GenRec {
+  public List<string> E = new List<string>();
+  public void Hook(SpeechSynthesizer s) {
+    s.VisemeReached += (o, e) => E.Add("V\t" + e.AudioPosition.TotalMilliseconds + "\t" + e.Duration.TotalMilliseconds + "\t" + e.Viseme);
+    s.SpeakProgress += (o, e) => E.Add("W\t" + e.AudioPosition.TotalMilliseconds + "\t" + e.Text);
+  }
+}
+"@
 $job = Get-Content -Raw -Encoding UTF8 $manifest | ConvertFrom-Json
 $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-if ($job.voice) { $s.SelectVoice($job.voice) }
-$s.Rate = [int]$job.rate
+$rec = New-Object GenRec
+$rec.Hook($s)
 $s.Volume = 100
 $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(22050, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
 foreach ($it in $job.lines) {
+  if ($it.voice) { $s.SelectVoice([string]$it.voice) }
+  $s.Rate = [int]$it.rate
+  $rec.E.Clear()
   $s.SetOutputToWaveFile($it.path, $fmt)
   $s.Speak([string]$it.text)
+  $s.SetOutputToNull()
+  [System.IO.File]::WriteAllLines($it.path + ".txt", $rec.E)
 }
-$s.SetOutputToNull()
 $s.Dispose()
 Write-Output "OK"
 """
@@ -90,59 +105,108 @@ def _clean_text(text: str) -> str:
     return " ".join(text.replace('"', "").replace("\u201c", "").replace("\u201d", "").split())
 
 
-def trim_silence(x: np.ndarray, sr: int, thresh: float = 0.01) -> np.ndarray:
+def trim_bounds(x: np.ndarray, sr: int, thresh: float = 0.01) -> tuple[int, int]:
     idx = np.where(np.abs(x) > thresh)[0]
     if len(idx) == 0:
-        return x
-    a = max(0, idx[0] - int(0.02 * sr))
-    b = min(len(x), idx[-1] + int(0.08 * sr))
+        return 0, len(x)
+    return max(0, idx[0] - int(0.02 * sr)), min(len(x), idx[-1] + int(0.08 * sr))
+
+
+def trim_silence(x: np.ndarray, sr: int, thresh: float = 0.01) -> np.ndarray:
+    a, b = trim_bounds(x, sr, thresh)
     return x[a:b]
 
 
-def synthesize(lines: list[str], out_dir: Path, voice_id: str = "", rate: int = 0, style: str = "bright",
+def _read_events(path: Path) -> tuple[list, list]:
+    """Parse the recorder output: word starts and visemes in milliseconds of raw audio."""
+    words, vis = [], []
+    if not path.exists():
+        return words, vis
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.split("\t")
+        try:
+            if parts[0] == "W" and len(parts) >= 3:
+                words.append({"t": float(parts[1]) / 1000.0, "text": parts[2]})
+            elif parts[0] == "V" and len(parts) >= 4:
+                vis.append({"t": float(parts[1]) / 1000.0, "d": float(parts[2]) / 1000.0, "v": int(parts[3])})
+        except ValueError:
+            continue
+    return words, vis
+
+
+def _resolve_sapi(name: str, log) -> str:
+    available = [v["name"] for v in sapi_voices()]
+    if not available:
+        raise RuntimeError("No Windows speech voices are installed (Settings > Time & language > Speech)")
+    if name and name not in available:
+        log(f"Voice '{name}' not installed - using the default Windows voice")
+        name = ""
+    if not name:
+        female = [v["name"] for v in sapi_voices() if v["gender"].lower() == "female"]
+        name = female[0] if female else available[0]
+    return name
+
+
+def synthesize(lines: list, out_dir: Path, voice_id: str = "", rate: int = 0, style: str = "bright",
                log=print) -> list[dict]:
-    """Synthesize every line to out_dir/line_XX.wav (44.1 kHz mono). Returns [{'path','duration'}]."""
+    """Synthesize every line to out_dir/line_XX.wav (44.1 kHz mono).
+
+    `lines` items are strings, or dicts {'text','voice','rate','pitch'} for per-line voices
+    (story dialogue). pitch > 1 raises the voice (it also speeds it up, which `rate` can offset).
+    Returns [{'path','duration','words':[{'t','text'}],'visemes':[{'t','d','v'}]}] with times in
+    seconds from the start of each processed wav. Piper lines have no timing data (empty lists).
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     raw_dir = Path(tempfile.mkdtemp(prefix="tts_", dir=CACHE_DIR))
-    try:
-        raw_paths = [raw_dir / f"raw_{i:02d}.wav" for i in range(len(lines))]
-        if voice_id.startswith("piper:"):
-            _piper(lines, raw_paths, voice_id.split(":", 1)[1])
+    default_pitch = 1.07 if style == "bright" else 1.0
+    items = []
+    for ln in lines:
+        if isinstance(ln, dict):
+            items.append({"text": ln["text"], "voice": ln.get("voice") or voice_id, "rate": int(ln.get("rate", rate)),
+                          "pitch": float(ln.get("pitch") or default_pitch)})
         else:
-            name = voice_id.split(":", 1)[1] if voice_id.startswith("sapi:") else voice_id
-            available = [v["name"] for v in sapi_voices()]
-            if name and name not in available:
-                log(f"Voice '{name}' not installed - using the default Windows voice")
-                name = ""
-            if not name:
-                female = [v["name"] for v in sapi_voices() if v["gender"].lower() == "female"]
-                name = female[0] if female else (available[0] if available else "")
-            if not available:
-                raise RuntimeError("No Windows speech voices are installed (Settings > Time & language > Speech)")
+            items.append({"text": ln, "voice": voice_id, "rate": int(rate), "pitch": default_pitch})
+    try:
+        raw_paths = [raw_dir / f"raw_{i:03d}.wav" for i in range(len(items))]
+        sapi_jobs = []
+        for it, rp in zip(items, raw_paths):
+            if it["voice"].startswith("piper:"):
+                _piper([it["text"]], [rp], it["voice"].split(":", 1)[1])
+            else:
+                name = it["voice"].split(":", 1)[1] if it["voice"].startswith("sapi:") else it["voice"]
+                sapi_jobs.append({"text": _clean_text(it["text"]), "path": str(rp), "voice": _resolve_sapi(name, log),
+                                  "rate": max(-10, min(10, it["rate"]))})
+        if sapi_jobs:
             manifest = raw_dir / "manifest.json"
-            manifest.write_text(json.dumps({"voice": name, "rate": int(rate),
-                                            "lines": [{"text": _clean_text(t), "path": str(p)} for t, p in zip(lines, raw_paths)]}),
-                                encoding="utf-8")
+            manifest.write_text(json.dumps({"lines": sapi_jobs}), encoding="utf-8")
             script = raw_dir / "speak.ps1"
             script.write_text(PS_SCRIPT, encoding="utf-8")
             # -ExecutionPolicy Bypass applies to this one process only; no system policy is changed.
             res = subprocess.run([_powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                                   "-File", str(script), "-manifest", str(manifest)],
-                                 capture_output=True, text=True, timeout=600, creationflags=CREATE_NO_WINDOW)
+                                 capture_output=True, text=True, timeout=1800, creationflags=CREATE_NO_WINDOW)
             if res.returncode != 0 or "OK" not in res.stdout:
                 raise RuntimeError(f"Windows speech failed: {res.stderr.strip()[-500:]}")
         results = []
-        for i, rp in enumerate(raw_paths):
+        for i, (it, rp) in enumerate(zip(items, raw_paths)):
             x, sr = synth.read_wav(rp)
-            x = trim_silence(x, sr)
-            # "bright" = slightly higher and quicker - friendlier for children
-            speed = 1.07 if style == "bright" else 1.0
+            a, b = trim_bounds(x, sr)
+            x = x[a:b]
+            speed = it["pitch"]
             y = synth.resample(x, sr, synth.SR, speed=speed)
             peak = np.max(np.abs(y)) + 1e-9
             y = y / peak * 0.9
-            p = out_dir / f"line_{i:02d}.wav"
+            p = out_dir / f"line_{i:03d}.wav"
             synth.write_wav(p, y)
-            results.append({"path": str(p), "duration": round(len(y) / synth.SR, 3)})
+            dur = len(y) / synth.SR
+            words, vis = _read_events(Path(str(rp) + ".txt"))
+            off = float(a) / sr
+
+            def conv(tt):
+                return round(float(max(0.0, (tt - off) / speed)), 4)
+            words = [{"t": conv(w["t"]), "text": w["text"]} for w in words if conv(w["t"]) < dur]
+            vis = [{"t": conv(v["t"]), "d": round(float(v["d"] / speed), 4), "v": v["v"]} for v in vis if conv(v["t"]) < dur]
+            results.append({"path": str(p), "duration": round(dur, 3), "words": words, "visemes": vis})
         return results
     finally:
         shutil.rmtree(raw_dir, ignore_errors=True)

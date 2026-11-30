@@ -118,7 +118,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         start = ln["start"] + 0.02
         end = ln["end"] - 0.12
         text = ln["text"].replace("{", "(").replace("}", ")")
-        if karaoke:
+        if karaoke and ln.get("words"):
+            # word-by-word highlight from the speech engine's real word timings
+            wt = ln["words"]
+            parts = []
+            lead = int(round((0.05 + wt[0]["t"] - 0.02) * 100))
+            if lead > 0:
+                parts.append(f"{{\\k{lead}}}")
+            for k, w in enumerate(wt):
+                nxt = wt[k + 1]["t"] if k + 1 < len(wt) else ln["speech"]
+                cs = max(5, int(round((nxt - w["t"]) * 100)))
+                parts.append(f"{{\\kf{cs}}}{w['text'].replace('{', '(').replace('}', ')')}")
+            text = " ".join(parts)
+        elif karaoke:
             words = text.split()
             syl = [max(1, count_syllables_word(w)) for w in words]
             total_syl = sum(syl)

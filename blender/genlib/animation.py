@@ -15,6 +15,7 @@ import math
 import random
 
 from .characters import HIP_Z
+from .face import VISEME_SHAPES, mouth_shape_frame  # noqa: F401
 from .util import smoothstep
 
 TAU = 2 * math.pi
@@ -31,17 +32,6 @@ EXPRESSIONS = {
     "curious": dict(lid=0.12, brow=0.02, tilt=0.0, mouth=(0.55, 0.32), frown=0.0, eye=1.05, look=(0.022, 0.006), head=(0, 0.2)),
     "love": dict(lid=0.25, brow=0.02, tilt=0.15, mouth=(1.0, 0.3), frown=0.0, eye=1.12, look=(0, 0), head=(0, 0.1)),
 }
-
-# Disney/SAPI viseme ids -> mouth shape (width, open)
-VISEME_SHAPES = {
-    0: (1.0, 0.12),                       # silence
-    1: (1.05, 0.75), 2: (1.0, 0.95),      # ae/uh, aa
-    3: (0.7, 0.8), 4: (1.15, 0.55), 5: (0.85, 0.5), 6: (1.25, 0.4),
-    7: (0.55, 0.5), 8: (0.6, 0.75), 9: (1.0, 0.9), 10: (0.75, 0.75), 11: (1.05, 0.85),
-    12: (1.0, 0.55), 13: (0.8, 0.45), 14: (1.0, 0.5), 15: (1.2, 0.3), 16: (0.85, 0.4),
-    17: (1.1, 0.35), 18: (1.1, 0.2), 19: (1.1, 0.35), 20: (1.0, 0.45), 21: (1.0, 0.05),
-}
-
 
 def _blinks(rng: random.Random, dur: float) -> list[float]:
     out, t = [], rng.uniform(0.4, 1.6)
@@ -341,30 +331,6 @@ def _expr_at(spec, t):
     return out
 
 
-def _mouth_shape(t, speech, rest):
-    """Returns (width, open, speaking). Viseme-driven if timing exists, else per-syllable."""
-    for seg in speech:
-        if seg["start"] - 0.02 <= t <= seg["end"] + 0.05:
-            vis = seg.get("visemes")
-            if vis:
-                cur = None
-                for v in vis:
-                    if v["t"] <= t < v["t"] + max(0.04, v["d"]):
-                        cur = v
-                        break
-                if cur is None:
-                    return (rest[0], max(0.1, rest[1] * 0.6), True)
-                w, o = VISEME_SHAPES.get(int(cur["v"]), (1.0, 0.4))
-                # ease out of each shape at its end so the mouth does not snap
-                k = (t - cur["t"]) / max(0.04, cur["d"])
-                o = o * (0.75 + 0.25 * math.sin(math.pi * min(1.0, k)))
-                return (w, max(0.08, o), True)
-            rate = max(1.5, seg["syllables"] / max(0.3, seg["end"] - seg["start"]))
-            o = 0.2 + 0.75 * abs(math.sin(math.pi * rate * (t - seg["start"])))
-            return (1.0, o, True)
-    return (rest[0], rest[1], False)
-
-
 class _Spring:
     """Critically-damped-ish spring for floppy secondary motion."""
 
@@ -445,7 +411,7 @@ def animate_character(rig, spec: dict, scene: dict, seed: int = 0) -> None:
                 lid = 1.0
         if action == "sleep":
             lid = 1.0
-        width, open_, speaking = _mouth_shape(t, speech, ex["mouth"])
+        width, open_, speaking = mouth_shape_frame(t, dt, speech, ex["mouth"])
         if action == "sleep":
             width, open_ = 0.7, 0.08
         look_x, look_z = ex["look"]

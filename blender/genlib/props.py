@@ -47,12 +47,13 @@ def butterflies(ctx, rng, count=3, **_):
             sphere(f"bfly_wl_{i}_{s}", 0.09, (s * 0.1, 0.08, -0.01), (1, 0.8, 0.12), m, w, seg=12, rings=8)
             wings.append((w, s))
         ph = rng.uniform(0, TAU)
-        rx, ry, h = rng.uniform(1.6, 2.6), rng.uniform(0.6, 1.2), rng.uniform(1.5, 2.4)
+        rx, ry, h = rng.uniform(1.6, 2.6), rng.uniform(0.3, 0.6), rng.uniform(1.6, 2.6)
         sp = rng.uniform(0.35, 0.6)
         for f in _frames(ctx):
             t = _t(ctx, f)
             a = ph + sp * TAU * t / 3
-            root.location = (cx + rx * math.sin(a), 0.4 + ry * math.cos(a), h + 0.35 * math.sin(2.3 * a))
+            # stay behind the characters (y > 0.6) so close-up cameras never fly through a butterfly
+            root.location = (cx + rx * math.sin(a), 1.3 + ry * math.cos(a), h + 0.35 * math.sin(2.3 * a))
             root.rotation_euler = (0, 0, math.atan2(math.cos(a) * rx, math.sin(a) * ry))
             root.keyframe_insert("location", frame=f)
             root.keyframe_insert("rotation_euler", frame=f)

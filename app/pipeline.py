@@ -55,7 +55,8 @@ def music_style_for(proj: dict) -> str:
     return music.auto_style(cat, env)
 
 
-def ensure_storyboard(proj: dict, rebuild: bool = False, speech: list[float] | None = None) -> dict:
+def ensure_storyboard(proj: dict, rebuild: bool = False, speech: list[float] | None = None,
+                      speech_detail: list[dict] | None = None) -> dict:
     ly = proj["lyrics"]
     n_lines = len(L.all_lines(ly))
     sb = proj.get("storyboard")
@@ -68,7 +69,7 @@ def ensure_storyboard(proj: dict, rebuild: bool = False, speech: list[float] | N
         sb = SB.build_storyboard(ly, settings)
     proj["storyboard"] = sb
     style = music_style_for(proj)
-    tl = TL.compute_timeline(ly, style, speech, proj["settings"].get("age_group", "3-5"))
+    tl = TL.compute_timeline(ly, style, speech, proj["settings"].get("age_group", "3-5"), speech_detail)
     proj["timeline"] = tl
     ts = load_settings().get("render", {}).get("transition_seconds", 0.5)
     SB.apply_timeline(sb, tl, ts)
@@ -145,6 +146,7 @@ def run_generate(job: Job) -> dict:
 
     # 3 ---------------------------------------------------------------- voice
     speech = None
+    speech_detail = None
     narration = []
     if s.get("narration", True):
         job.stage("voice", f"{len(lines)} lines")
@@ -157,7 +159,8 @@ def run_generate(job: Job) -> dict:
                 cached = json.loads(manifest.read_text())
             except json.JSONDecodeError:
                 cached = None
-        if cached and cached.get("key") == key and all(Path(x["path"]).exists() for x in cached["items"]):
+        if (cached and cached.get("key") == key and all(Path(x["path"]).exists() for x in cached["items"])
+                and all("visemes" in x for x in cached["items"])):
             items = cached["items"]
             job.log("Narration: reusing cached recordings")
         else:
@@ -167,14 +170,17 @@ def run_generate(job: Job) -> dict:
                                    s.get("voice_style") or "bright", job.log)
             manifest.write_text(json.dumps({"key": key, "items": items}), encoding="utf-8")
         speech = [x["duration"] for x in items]
+        speech_detail = [{"words": x.get("words", []), "visemes": x.get("visemes", [])} for x in items]
         narration = [{"path": x["path"], "line_index": i} for i, x in enumerate(items)]
+        n_vis = sum(len(d["visemes"]) for d in speech_detail)
+        job.log(f"Narration timing: {n_vis} mouth shapes, {sum(len(d['words']) for d in speech_detail)} words captured")
         job.set_progress(1.0)
     else:
         job.skip("voice", "narration switched off")
 
     # 4 ---------------------------------------------------------------- storyboard & timing
     job.stage("storyboard")
-    ensure_storyboard(proj, speech=speech)
+    ensure_storyboard(proj, speech=speech, speech_detail=speech_detail)
     projects.save(proj)
     tl = proj["timeline"]
     sb = proj["storyboard"]
