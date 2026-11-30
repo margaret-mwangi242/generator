@@ -1,0 +1,33 @@
+{
+  "app": {
+    "name": "GENERATOR",
+    "subtitle": "AI Nursery Rhyme Studio",
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "tools": {
+    "blender": "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe",
+    "ffmpeg": "C:\\Users\\Maggie\\Downloads\\ffmpeg-9.1-essentials_build\\ffmpeg-9.1-essentials_build\\bin\\ffmpeg.exe",
+    "ffprobe": "C:\\Users\\Maggie\\Downloads\\ffmpeg-9.1-essentials_build\\ffmpeg-9.1-essentials_build\\bin\\ffprobe.exe",
+    "piper": ""
+  },
+  "render": {
+    "engine": "auto",
+    "default_quality": "draft",
+    "save_blend_files": true,
+    "delete_frames_after_encode": true,
+    "transition_seconds": 0.5,
+    "blender_timeout_seconds": 7200
+  },
+  "audio": {
+    "sample_rate": 44100,
+    "music_volume": 0.8,
+    "voice_volume": 1.0,
+    "sfx_volume": 0.6,
+    "target_lufs": -16
+  },
+  "subtitles": {
+    "font": "Arial",
+    "burn_in": true
+  }
+}

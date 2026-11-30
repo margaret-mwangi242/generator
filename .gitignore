@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated content (kept locally, never committed)
+output/
+projects/
+cache/
+models/
+assets/previews/
+assets/sfx/
+assets/library/custom_characters.json
+
+# Machine-specific configuration / secrets
+configuration/settings.local.json
+configuration/hardware.json
+configuration/youtube/
+
+# Blender backups
+*.blend1

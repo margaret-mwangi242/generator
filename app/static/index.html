@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GENERATOR · AI Nursery Rhyme Studio</title>
+  <link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="#/home">
+        <img src="/static/img/logo.svg" alt="" class="brand-logo">
+        <div>
+          <div class="brand-name">GENERATOR</div>
+          <div class="brand-sub">AI Nursery Rhyme Studio</div>
+        </div>
+      </a>
+      <nav class="nav">
+        <a href="#/home" data-nav="home"><span class="ico">🏠</span>Home</a>
+        <a href="#/create" data-nav="create"><span class="ico">✨</span>Create Video</a>
+        <a href="#/projects" data-nav="projects"><span class="ico">📁</span>Projects</a>
+        <div class="nav-sep">Studios</div>
+        <a href="#/characters" data-nav="characters"><span class="ico">🐰</span>Character Studio</a>
+        <a href="#/environments" data-nav="environments"><span class="ico">🌳</span>Environment Studio</a>
+        <a href="#/audio" data-nav="audio"><span class="ico">🎵</span>Audio Studio</a>
+        <a href="#/video" data-nav="video"><span class="ico">🎬</span>Video Studio</a>
+        <div class="nav-sep">Production</div>
+        <a href="#/jobs" data-nav="jobs"><span class="ico">⚙️</span>Jobs &amp; Logs</a>
+        <a href="#/settings" data-nav="settings"><span class="ico">🛠️</span>Settings</a>
+      </nav>
+      <div class="sidebar-foot" id="engineBadge">Checking system…</div>
+    </aside>
+    <main class="main" id="view" tabindex="-1"></main>
+  </div>
+  <div class="dock" id="dock"></div>
+  <div class="toasts" id="toasts"></div>
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box">
+      <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
