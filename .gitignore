@@ -20,3 +20,6 @@ configuration/youtube/
 
 # Blender backups
 *.blend1
+
+# Optional external tools (OpenUtau, voicebanks) - large binaries, installed locally
+tools/

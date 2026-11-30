@@ -4,7 +4,7 @@ import { api, characters, environments, elapsed, ENV_EMOJI, esc, fmtDur, options
 const DEFAULTS = {
   title: "", topic: "", description: "", category: "auto", language: "en", age_group: "3-5", duration: 45,
   animation_style: "bouncy", characters: [], environment: "auto", music_style: "auto", music_key: "auto", voice: "",
-  voice_style: "bright", voice_rate: 0, vocal_mode: "spoken", vocal_shift: 0, narration: true, melody: true, subtitles: true, sfx: true, quality: "draft",
+  voice_style: "bright", voice_rate: 0, vocal_mode: "singing_style", vocal_shift: 0, narration: true, melody: true, subtitles: true, sfx: true, quality: "draft",
   aspect: "16:9", fps: null, music_volume: 0.8, voice_volume: 1.0, sfx_volume: 0.6,
 };
 

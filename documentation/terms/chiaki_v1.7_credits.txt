@@ -1,0 +1,14 @@
+Chiaki voicebank credits
+
+Terms of use: see terms.txt
+
+Voice: Chiaki
+Illustration: shONe (copyright shONe; the portrait and icon may be used on pages and works related to this voicebank)
+
+Vocoder "chiaki_vocoder_2026.11.1": NSF-HiFiGAN by Chiaki.C, made for this voicebank and trained from scratch
+  Apache License 2.0. License and notice: dsvocoder/LICENSE, dsvocoder/NOTICE.txt
+  Training data: VocalSet (Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo; CC BY 4.0), NIT SONG070 F001 (CC BY 3.0), recordings by Chiaki.C
+  Training code: openvpi/SingingVocoders (MIT); CQT discriminator adapted from Amphion (MIT)
+Training data: Nitech Japanese Speech Database "NIT SONG070 F001", Nagoya Institute of Technology, Department of Computer Science
+  CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), http://hts.sp.nitech.ac.jp/
+DiffSinger (OpenVPI maintained version): Team OpenVPI

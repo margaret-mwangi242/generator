@@ -1,0 +1,139 @@
+Chiaki 聲庫 使用規約 / 利用規約 / Terms of Use
+2026-11-30
+
+========================================
+中文
+========================================
+
+本規約適用於 Chiaki 聲庫（以下稱「本聲庫」）及用本聲庫生成的語音。下載或使用本聲庫，即表示同意本規約。
+
+【可以】
+- 用本聲庫製作歌曲、語音等作品，並公開發表或販售。商業委託、遊戲、廣告與廣告收益都可以。
+- 任何題材，包括 R-18 與政治題材。
+- 用 Chiaki 的角色設定二次創作，以及製作、販售周邊。
+- 把本聲庫（含立繪與圖示）內嵌在遊戲、App、歌聲編輯器、樂譜軟體、線上服務等作品中，隨作品散布或提供。作品可以收費，但不得只為本聲庫另外收費。
+- 用本聲庫生成的語音訓練或改造新模型（歌聲、說話用 TTS、變聲模型都可以），並免費公開。
+- 在與本聲庫相關的頁面與作品中使用 shONe 繪製的立繪與圖示，例如 介紹文章、用本聲庫製作的歌曲封面或 MV。
+
+【使用時請】
+- 標示 credit，例如「Vocal: Chiaki」。無法在作品中標示時，標示在說明欄、製作人員名單或相關網頁即可。
+- 內嵌本聲庫時，請在作品或其文件中標示 credit 與聲庫版本，並附上本規約或其連結。
+- 內嵌時不得修改模型檔案（.onnx 與 embeds/）或刻意改變音色。為了執行而轉換格式、量化或最佳化，以及為了整合而調整設定檔與字典，都可以。
+- 內嵌本聲庫的作品如果向使用者收費，請寄信到 voice@chiaki.ch 告知名稱、發行者與連結。不需要等待同意；因保密無法事先通知時，請在公開後盡快通知。
+- 用本聲庫語音訓練出的模型（以下稱「衍生模型」）只能用於研究與非營利目的。販售衍生模型，或用衍生模型製作商業作品，請先聯絡。
+- 公開衍生模型時，請說明它源自 Chiaki，不要取名為 Chiaki 或讓人誤以為是官方。
+- 在衍生模型的規約中，同樣禁止冒充 Chiaki 或製作者、禁止損害 Chiaki 或製作者的名譽，並限制商業使用，也要求再往下的衍生模型遵守相同條件。
+
+【禁止】
+- 冒充 Chiaki 或製作者本人：假冒發言、製作假錄音、詐騙，或讓人以為作品代表官方或製作者本人的立場。
+- 損害 Chiaki 或製作者名譽的使用。是否構成損害由製作者判斷；題材本身（包括 R-18 與政治題材）不構成損害。
+- 用來誹謗、侮辱或騷擾真實的人、團體或產品。
+- 從本聲庫的模型檔案（.onnx 與 embeds/）抽取權重，用來訓練、微調、合併或移植到其他模型，或把模型還原成可訓練的格式，以及公開這些方法。
+- 單獨販售或散布本聲庫本身，包括修改或轉換過的版本，或只為本聲庫另外收費（例如付費語音包）。內嵌在有自身功能或內容的作品中散布不在此限。要分享時請貼官方下載頁連結，不要傳檔案。
+- 把 shONe 繪製的立繪與圖示用在與本聲庫無關的用途。著作權屬於 shONe。
+- 聲稱本聲庫是自己製作的。
+- 違法的使用。
+
+【聲碼器】
+- 內附的聲碼器 chiaki_vocoder（dsvocoder/ 資料夾）採用 Apache License 2.0，詳見 dsvocoder/LICENSE 與 dsvocoder/NOTICE.txt。聲碼器可以商用、修改與再散布，只要保留 LICENSE 與 NOTICE.txt；上面關於抽取權重、修改模型檔案與單獨散布的限制不適用於聲碼器。用本聲庫做出的作品可以商用。
+
+【其他】
+- 違反本規約時，製作者可以要求改正、下架或停止使用；收到通知後 30 天內未改正，使用許可即終止。冒充、詐騙、誹謗、侮辱或騷擾、抽取權重，以及違法的使用，許可隨即終止。
+- 本規約可能更新，新的使用以最新版本為準。已公開的作品與已發行的軟體版本適用當時的版本；之後發行的軟體版本與持續提供的服務適用最新版本。
+- 需要不同的條件時（例如書面授權），請聯絡製作者。
+- 本聲庫按現狀提供，製作者不對使用本聲庫造成的任何損害負責。
+- 各語言版本有出入時，以中文版為準。
+
+聯絡：voice@chiaki.ch ／ https://chiaki.ch
+
+
+========================================
+日本語
+========================================
+
+本規約は、Chiaki 音源（以下「本音源」）および本音源で生成した音声に適用されます。本音源をダウンロードまたは使用した時点で、本規約に同意したものとみなします。
+
+【できること】
+- 本音源を使って歌や音声などの作品を制作し、公開・販売すること。商業依頼、ゲーム、広告、広告収益も含みます。
+- R-18 や政治的な題材を含む、あらゆる題材の作品の制作。
+- Chiaki のキャラクター設定を使った二次創作、グッズの制作・販売。
+- 本音源（立ち絵とアイコンを含む）をゲーム、アプリ、歌声エディター、楽譜ソフト、オンラインサービスなどの作品に組み込み、作品と一緒に配布・提供すること。作品は有料でも構いませんが、本音源だけに対する課金はできません。
+- 本音源で生成した音声を使った新しいモデル（歌声、話し声 TTS、ボイスチェンジャーなど）の学習・改造と、その無償公開。
+- 本音源に関係するページや作品で、shONe 氏が描いた立ち絵とアイコンを使うこと。紹介記事、本音源で作った曲のジャケットや MV など。
+
+【利用する際は】
+- クレジットを表記してください（例：「Vocal: Chiaki」）。作品内に表記できない場合は、概要欄、スタッフクレジット、関連ページへの表記で構いません。
+- 本音源を組み込む場合は、作品内またはそのドキュメントにクレジットと本音源のバージョンを表記し、本規約またはそのリンクを添付してください。
+- 組み込む際に、モデルファイル（.onnx と embeds/）を改変したり、意図的に声質を変えたりしないでください。実行のための形式変換、量子化、最適化と、組み込みのための設定ファイルや辞書の調整は構いません。
+- 本音源を組み込んだ作品で利用者から料金を受け取る場合は、voice@chiaki.ch 宛てのメールで名称、発行者、リンクをお知らせください。許諾を待つ必要はありません。守秘の都合で事前に連絡できない場合は、公開後できるだけ早くお知らせください。
+- 本音源の音声で学習したモデル（以下「派生モデル」）は、研究および非営利目的に限り使用できます。派生モデルの販売、または派生モデルを使った商業作品の制作は、事前にご連絡ください。
+- 派生モデルを公開する際は Chiaki 由来であることを明記し、「Chiaki」の名称や公式と誤認される名称を使わないでください。
+- 派生モデルの利用規約では、Chiaki や制作者へのなりすまし、Chiaki や制作者の名誉を傷つける使用を同様に禁止し、商用利用を制限したうえで、さらにその派生モデルにも同じ条件を求めてください。
+
+【禁止事項】
+- Chiaki や制作者本人へのなりすまし：発言の偽装、偽の録音の作成、詐欺、作品が公式または制作者本人の立場を代表すると誤認させること。
+- Chiaki や制作者の名誉を傷つける使用。該当するかどうかは制作者が判断します。題材そのもの（R-18 や政治的な題材を含む）はこれに当たりません。
+- 実在する人物・団体・製品への誹謗中傷、侮辱、嫌がらせ。
+- 本音源のモデルファイル（.onnx と embeds/）から重みを抽出し、他のモデルの学習、ファインチューニング、マージ、移植に使うこと、モデルを学習可能な形式に戻すこと、およびそれらの方法の公開。
+- 本音源そのもの（改変版・変換版を含む）の単体での販売・配布、および本音源だけに対する課金（有料ボイスパックなど）。独自の機能または内容を持つ作品に組み込んでの配布はこれに当たりません。共有したい場合は、ファイルではなく公式ダウンロードページへのリンクを共有してください。
+- shONe 氏が描いた立ち絵とアイコンを本音源と関係のない用途に使うこと。著作権は shONe 氏にあります。
+- 本音源を自作であると偽ること。
+- 法令に反する使用。
+
+【ボコーダー】
+- 同梱のボコーダー chiaki_vocoder（dsvocoder/ フォルダ）は Apache License 2.0 です。詳細は dsvocoder/LICENSE と dsvocoder/NOTICE.txt を参照してください。LICENSE と NOTICE.txt を残す限り、ボコーダーの商用利用・改変・再配布ができます。上記の重みの抽出、モデルファイルの改変、単体配布に関する制限はボコーダーには適用されません。本音源で制作した作品は商用利用できます。
+
+【その他】
+- 本規約に違反した場合、制作者は是正、作品の削除、または使用停止を求めることができます。通知を受けてから 30 日以内に是正されない場合、利用の許諾は終了します。なりすまし、詐欺、誹謗中傷・侮辱・嫌がらせ、重みの抽出、法令に反する使用の場合は、直ちに終了します。
+- 本規約は更新されることがあり、新たな利用には最新版が適用されます。公開済みの作品とリリース済みのソフトウェアのバージョンには、その時点の版が適用されます。その後にリリースされるバージョンと、継続して提供されるサービスには、最新版が適用されます。
+- 異なる条件が必要な場合（書面での許諾など）は、制作者にご連絡ください。
+- 本音源は現状のまま提供され、制作者は本音源の使用により生じたいかなる損害についても責任を負いません。
+- 各言語版の解釈に相違がある場合は、中国語版を優先します。
+
+連絡先：voice@chiaki.ch ／ https://chiaki.ch
+
+
+========================================
+English
+========================================
+
+These terms apply to the Chiaki voicebank ("the voicebank") and to any audio generated with it. By downloading or using the voicebank, you agree to these terms.
+
+[You may]
+- Create songs, speech, and other works with the voicebank, and publish or sell them, including commissions, games, advertising, and ad revenue.
+- Create works on any subject, including R-18 and political content.
+- Make derivative works of the Chiaki character, and make and sell merchandise.
+- Embed the voicebank (including its portrait and icon) in games, apps, singing voice editors, notation software, online services and other works, and distribute or offer it as part of them. You may charge for the work, but not for the voicebank alone.
+- Train or build new models (singing, speech TTS, or voice conversion) from audio generated with the voicebank, and release them for free.
+- Use the portrait and icon drawn by shONe on pages and works related to the voicebank, such as introductory articles and the cover art or music video of a song made with Chiaki.
+
+[When you use it]
+- Credit the voicebank, e.g. "Vocal: Chiaki". If you can't credit it within the work, the description, end credits, or a related web page is fine.
+- When embedding the voicebank, show the credit and the voicebank version in the work or its documentation, and include these terms or a link to them.
+- When embedding it, don't modify the model files (.onnx and embeds/) or deliberately change the voice. Converting, quantizing or optimizing the files to run them is fine, and so is adjusting configuration files and dictionaries for integration.
+- If a work that embeds the voicebank charges its users, email voice@chiaki.ch with its name, publisher and a link. You don't need to wait for approval. If confidentiality prevents you from doing so beforehand, do so as soon as you can after release.
+- Models trained on audio from the voicebank ("derived models") may be used for research and non-commercial purposes only. Contact us before selling a derived model or using one to make commercial works.
+- When releasing a derived model, state that it is derived from Chiaki, and don't name it "Chiaki" or anything that could be mistaken for an official release.
+- A derived model's own terms must likewise prohibit impersonating Chiaki or the creator and damaging the reputation of Chiaki or the creator, restrict commercial use, and require the same of any further derived models.
+
+[You may not]
+- Impersonate Chiaki or the creator: faking statements, making fake recordings, fraud, or presenting a work as the official or personal position of the creator.
+- Use the voicebank in ways that damage the reputation of Chiaki or the creator. The creator decides what counts; subject matter alone (including R-18 and political content) does not.
+- Defame, insult, or harass real people, groups, or products.
+- Extract the weights from the voicebank's model files (.onnx and embeds/) to train, fine-tune, merge or port them into other models, convert the model back into a trainable form, or publish methods for doing so.
+- Sell or distribute the voicebank itself on its own, modified, converted or not, or charge for the voicebank alone (for example as a paid voice pack). Distributing it embedded in a work that has functionality or content of its own is fine. To share it, share a link to the official download page instead of the files.
+- Use the portrait or icon drawn by shONe for anything unrelated to the voicebank. Both are copyrighted by shONe.
+- Claim the voicebank as your own work.
+- Use the voicebank for anything illegal.
+
+[Vocoder]
+- The bundled vocoder chiaki_vocoder (the dsvocoder/ folder) is licensed under the Apache License 2.0; see dsvocoder/LICENSE and dsvocoder/NOTICE.txt. You may use it commercially, modify it and redistribute it, as long as LICENSE and NOTICE.txt are kept. The restrictions above on weight extraction, modifying model files and stand-alone distribution do not apply to the vocoder. Works made with the voicebank may be used commercially.
+
+[Other]
+- If you violate these terms, the creator may ask you to fix the violation, take works down or stop using the voicebank. If it is not fixed within 30 days of notice, your permission to use the voicebank ends. For impersonation, fraud, defamation, insults or harassment, weight extraction, or illegal use, permission ends immediately.
+- These terms may be updated; the latest version applies to new use. Works already published and software versions already released are governed by the version in effect at that time. Later software releases and continuously offered services are governed by the latest version.
+- If you need different conditions (such as a written license), contact the creator.
+- The voicebank is provided as is. The creator is not liable for any damage arising from its use.
+- If translations differ, the Chinese version prevails.
+
+Contact: voice@chiaki.ch / https://chiaki.ch
