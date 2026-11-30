@@ -1,103 +1,83 @@
-# GENERATOR · AI Nursery Rhyme Studio
+# GENERATOR · Songs & Story Studio
 
-Type an idea, press **GENERATE VIDEO**, and get a finished, original 3D-animated
-nursery-rhyme video (MP4) with music, narration, karaoke subtitles and a thumbnail.
-Everything runs **offline on this laptop**, with no paid APIs, no subscriptions and no cloud GPUs.
+A local 3D children's animation studio. Two production modes, both fully **offline**
+(no paid APIs, no subscriptions, no cloud):
 
-```
-idea → original lyrics → storyboard → narration → original music → 3D animation (Blender)
-     → scene clips + transitions + subtitles (FFmpeg) → MP4 + thumbnail + YouTube data
-```
+- **🎵 Songs / nursery rhymes:** original lyrics, original music, vocals, karaoke subtitles, dancing 3D characters.
+- **📖 Animated stories (1–10 min):** original story, narrator plus character dialogue, characters that walk in, talk,
+  react and lip-sync their own lines, camera cuts, mood music, sound effects, subtitles.
 
 ## Start
 
-Double-click **`Start-GENERATOR.bat`**. The dashboard opens at <http://127.0.0.1:8765>.
-Close the black console window to stop the studio.
+```bat
+cd C:\Users\Maggie\generator
+Start-GENERATOR.bat
+```
+Or double-click **`Start-GENERATOR.bat`**. The dashboard opens at <http://127.0.0.1:8765>.
+Close the console window to stop it. (Without the batch file: `.venv\Scripts\python.exe -m app.main`.)
 
-The first start creates `.venv` and installs the pinned packages (about 60 MB). After that,
-go to **Settings → Detect again** once so GENERATOR tests which Blender render engine works
-on this computer.
+## Make a song
+**Create Song** → topic → optional ✨ Write lyrics / 🎬 Build storyboard → **▶ GENERATE VIDEO**.
+Vocal style:
+- **Spoken narration** (default): the Windows voice speaks each line on the beat.
+- **Singing-style vocals**: the voice is pitch-corrected onto the melody, syllable by syllable. It follows the tune,
+  but it is **not genuine singing** (see `documentation/SINGING.md`).
 
-### Make a video
-1. **Create Video** → type a topic, e.g. *"a happy bunny hopping in the garden"* (or click a quick-start template on Home).
-2. Optional: pick characters, environment, music style and voice; press **✨ Write lyrics** and edit them;
-   press **🎬 Build storyboard** and change actions, camera, transitions or props per scene.
-3. Press **▶ GENERATE VIDEO**. Watch live progress (stages, measured frame counts, elapsed time).
-   You can cancel, and **Retry** resumes, reusing finished scenes.
-4. The video plays in the dashboard. Files are in `output/<project-id>/`.
+## Make a story
+**Create Story** → type an idea, e.g. *"A little rabbit gets lost in the forest and meets animals who help him
+find his way home."* → choose a length (1, 2, **3**, 5, 8 or 10 minutes) → **✨ Write the story**.
+Then edit anything in the **Story Editor**:
+- **Scenes view:** place, mood, and for every line the speaker, emotion, action and text. Add, delete or reorder
+  lines and scenes, **↻** rewrite a scene's dialogue, or **▶ Preview** to render just that scene.
+- **Script text view:** the whole script as plain text, e.g. `BENNY (sad) [look_around]: Oh no!`.
+- **Voices:** each character gets Zira or David with its own pitch and speed. The label shows exactly what is used.
 
-**Draft first:** a 45-second video at Draft quality (640×360, 12 fps) takes about **10 minutes**
-on this laptop. Standard 540p/24 fps takes about 3× longer, and 720p about 6× longer. Scenes are cached per
-quality, so edit → re-render only re-renders what changed.
+Before a long render you see a **realistic time estimate for this laptop** and must confirm.
+A 10-minute story takes about **3–3.5 hours** at Draft. Render runs in the background; **Cancel** is safe and
+**Retry** resumes from the last finished scene.
 
-## Features
+## Series
+**Series** → save a cast (characters, worlds, voices) → **＋ New episode** (song or story). Every episode uses the same
+character designs and voice casting.
 
-| Area | What you get |
-|---|---|
-| Dashboard | Home (stats, storage, templates, recent/completed/failed), Create, Projects, Character, Environment, Audio and Video Studios, Jobs & Logs, Settings |
-| Lyrics | Offline rule-based engine, 13 song types (nursery rhyme, counting, alphabet, colours, shapes, animals, good morning, bedtime, good habits, dance, story…), age groups, durations 30 s–3 min, repeating choruses, editable |
-| Safety | Child-friendly word filter, protected character/brand blocklist, similarity warnings for famous songs |
-| Storyboard | Automatic scenes (intro title card, 2 lines per scene, outro), actions from lyric keywords, camera shot & move, transitions, props, educational overlays (numbers with countable items, letters, colour words, shapes), fully editable |
-| Characters | 13 original procedural 3D characters + custom characters (species, 4 colours, accessory); expressions, blinking, lip-sync |
-| Animations | idle, walk, run, dance, jump, wave, clap, turn/spin, sit, look around, sleep (dance/jump/clap locked to the beat) |
-| Environments | Magical forest, garden, farm, underwater, playground, bedroom, candy world, jungle, space, beach (day/night lighting, animated details) |
-| Music | 7 styles (playful ukulele, bouncy pop, lullaby, marching band, tropical, space synth, music box) composed note-by-note, sing-along melody following the syllables |
-| Voice | Offline Windows voices, "bright" child-friendly processing, speed control, optional Piper |
-| Mix | Ducking under narration, 10 procedural sound effects auto-placed, loudness normalised to -16 LUFS |
-| Video | Eevee rendering (auto fallback Workbench / Cycles CPU), xfade transitions, burned-in karaoke subtitles + soft subtitle track, 16:9 / 9:16 Shorts / 1:1, 4 quality presets |
-| Output | MP4 (H.264/AAC, faststart), Blender-rendered thumbnail, `.srt` lyrics, YouTube metadata JSON, editable `.blend` per scene |
-| Projects | Save / reopen / duplicate / delete (videos kept unless you choose otherwise), versioned outputs (`_v2`…) |
+## Quality and output
+| Preset | Resolution | fps | 45 s song | 10 min story | 10 min story file |
+|---|---|---|---|---|---|
+| Draft (default) | 640×360 | 12 | ~12–19 min | ~3.5–3.7 h | ~55 MB |
+| Standard | 852×480 | 24 | ~1 h | ~12.5 h (overnight) | ~110 MB |
+| High | 1280×720 | 24 | ~2.3 h | ~29 h (not practical) | ~210 MB |
+| Full HD | 1920×1080 | 30 | ~6.5 h | ~83 h (not practical) | ~390 MB |
 
-## Requirements (this machine)
-
-Windows 11 · Python 3.13 · Blender 5.3 · FFmpeg 9.1 (paths in `configuration/settings.json`,
-changeable in **Settings**). Python packages are pinned in `requirements.txt` and installed
-into `.venv` only.
+Times are estimates for the i5-8350U/UHD 620. The app calibrates them from your own finished renders.
+Every video gets an automatic **quality check report**: file, full decode, duration, resolution, audio present,
+loudness and peaks, subtitles, thumbnail, YouTube metadata. Problems come with a suggested fix.
+Outputs go in `output/<project>/`: MP4, thumbnail, `.srt` subtitles, YouTube JSON (title, description, tags, playlist,
+made-for-kids). Nothing is ever uploaded automatically.
 
 ## Honest limitations
-
-- **No real singing.** Text-to-speech *speaks* the lyrics in rhythm over a sing-along
-  melody; it doesn't sing. Local singing synthesis (DiffSinger / OpenUtau-style voicebanks)
-  needs large models, per-voicebank licences and phoneme timing work, so it's left as an optional
-  future module (see `documentation/ARCHITECTURE.md`).
-- **Lyrics are template-based.** No local language model is installed, so lyrics come
-  from a rule-based engine with original hand-written couplets: reliable and always rhyming,
-  but less varied than an LLM. An LLM backend could plug in later (see Architecture).
-- **Only English** lyrics/voices are installed. You can type lyrics in another language, but the
-  Windows voices read them with English pronunciation.
-- **Graphics are stylised low-poly toys**, not feature-film quality. Integrated Intel UHD 620
-  graphics renders about 1 frame/s at 360p. 1080p is possible but slow (hours for a long song).
-- Windows voices: check Microsoft's terms before monetising (see `documentation/LICENSES.md`).
-- YouTube upload is implemented but optional and **untested against a live account**
-  (needs your own Google credentials, see `documentation/YOUTUBE.md`).
-
-## Optional: Piper voices
-
-1. Download a Piper Windows release from <https://github.com/OHF-Voice/piper1-gpl/releases> and
-   a voice (`.onnx` + `.onnx.json`) from <https://huggingface.co/rhasspy/piper-voices>.
-   **Read the voice's MODEL_CARD licence** before you choose it.
-2. Put `piper.exe` and the voice files in `models/piper/`.
-3. Restart GENERATOR. The voice appears in the voice list as *Piper …*.
-
-(GENERATOR doesn't download models for you. This backend was implemented but not
-tested, because Piper isn't installed here.)
+- **Voices:** only Windows Zira and David are installed. Characters are told apart by pitch and speed, so they are not
+  separate actors. Microsoft's terms neither clearly allow nor forbid monetized use of Windows speech output
+  (`documentation/LICENSES.md`).
+- **Singing:** genuine sung vocals need the optional OpenUtau + DiffSinger + Chiaki add-on, which is **not installed**.
+  The plan and terms are in `documentation/SINGING.md` and await your approval. Singing-style is the offline fallback.
+- **Writing is rule-based** (no AI model). Stories and songs are original and coherent but follow recognisable patterns.
+- **Animation is procedural** (code-driven poses, not hand-keyed). Characters walk, talk, react and gesture, but they
+  can't pick up objects, and interactions are posed rather than physically simulated.
+- **Lip-sync** uses the mouth-shape timing that Windows speech reports (accurate to the spoken audio). For
+  singing-style vocals those shapes are re-timed onto the notes. At 12 fps short sounds are averaged over a frame.
+- **Rendering is slow on integrated graphics.** Render at Draft first and use higher presets only for finals.
 
 ## Tests
-
 ```bat
-scripts\run-tests.bat                         :: fast tests (content, audio, API, FFmpeg)
-set GENERATOR_SLOW=1 && scripts\run-tests.bat :: + Blender tests
-.venv\Scripts\python.exe scripts\e2e_generate.py "a happy bunny" 30 draft   :: full video
+scripts\run-tests.bat                                   :: fast tests
+set GENERATOR_SLOW=1 && scripts\run-tests.bat           :: + Blender tests
+.venv\Scripts\python.exe scripts\e2e_generate.py "a happy bunny" 30 draft        :: full song video
+.venv\Scripts\python.exe scripts\e2e_story.py "a lost rabbit finds home" 3 draft :: full story video
 ```
 
-## Storage
-
-`cache/` holds temporary frames, clips and previews. Clean it in **Settings → Clean temporary files**.
-Frames are deleted automatically after each scene is encoded. Finished videos (`output/`) and
-projects (`projects/`) are never deleted automatically.
-
 ## Documentation
-
+- `documentation/TEST_RESULTS.md`: what was tested and the results
 - `documentation/ARCHITECTURE.md`: how it works, how to extend it
 - `documentation/LICENSES.md`: licences of every component, voice and font
-- `documentation/YOUTUBE.md`: metadata and optional upload setup
+- `documentation/SINGING.md`: vocal modes, the genuine-singing plan, and the Chiaki terms copy
+- `documentation/YOUTUBE.md`: metadata and the optional upload setup

@@ -29,20 +29,33 @@ well-known songs. Character names are generic ("Bella Bunny", "Leo Lion").
 | NumPy | BSD-3 | |
 | pytest, httpx | MIT / BSD | Testing only |
 
-## Voices
+## Voices (researched 2026-11-30)
 
-- **Default: Windows speech voices (Microsoft Zira / David, built into Windows).**
-  No download and no cost. Microsoft's Windows licence covers personal use of these voices;
-  it does **not** clearly grant rights to use their recordings in commercial or monetised
-  videos. **If you plan to monetise, treat this as a risk**: switch narration off
-  (music + karaoke subtitles only), or install a voice whose licence allows commercial use.
-- **Optional: Piper.** The maintained engine is `OHF-Voice/piper1-gpl`, licensed
-  **GPL-3.0-or-later**. The older MIT-licensed `rhasspy/piper` was archived in October 2025.
-  GENERATOR only calls `piper.exe` as a separate program and never redistributes it, so the
-  GPL does not affect your videos. Voice *models* each have their own licence, listed in
-  their `MODEL_CARD`/dataset licence: some are CC0 or CC-BY (commercial use OK, with
-  attribution for CC-BY) and many are **non-commercial only**. Check each voice before you
-  monetise. GENERATOR never downloads a model automatically. See README → "Optional: Piper voices".
+**Built-in Windows voices (Microsoft Zira, Microsoft David), used by GENERATOR.**
+- Free, offline, already installed. GENERATOR uses them through System.Speech (SAPI 5), which also reports the word and
+  mouth-shape timing used for lip-sync and karaoke.
+- **Commercial use is unclear.** The Windows licence terms do not mention speech output at all, so they neither
+  allow nor forbid monetized videos. Some other Microsoft product terms say media included with the software may be
+  used "but not shared". The only explicitly licensed Microsoft option for commercial audio is paid **Azure TTS**
+  (excluded here because it costs money). **Treat monetized use of Zira/David as an unverified risk.**
+- In stories, characters are distinguished by pitch and speed. They are still Zira or David, and the Story Editor labels them that way.
+
+**Extra free Windows voices (not installed; you chose to skip them for now).**
+- Available: US Mark; UK George, Hazel, Susan; Australia James, Catherine; Canada Richard, Linda; India Ravi, Heera;
+  Ireland Sean. Install via Settings → Time & language → Speech → Add voices (about tens of MB each, no official figure).
+- They install as "OneCore" voices, which System.Speech **cannot see** without an unsupported registry copy (needs admin
+  rights, may be undone by updates, arguably works around a technical restriction). A cleaner route would be the SAPI
+  COM interface, but then it is **unknown whether lip-sync timing (visemes) still works**. That would need testing.
+- Windows 11 "natural" voices (Jenny, Aria, Guy…) are in practice available to Narrator only.
+- Same licence uncertainty as Zira/David.
+
+**Piper (optional, not installed).** The engine (OHF-Voice/piper1-gpl) is GPL-3.0-or-later. The older MIT
+rhasspy/piper was archived in October 2025. GENERATOR would only call `piper.exe` as a separate program. Each **voice
+model has its own licence** (CC0, CC-BY with attribution, or **non-commercial only**). Check each `MODEL_CARD`.
+
+**Genuine singing add-on (planned, not installed).** OpenUtau (MIT) + the Chiaki DiffSinger voicebank: commercial
+use and ad revenue are allowed with the credit **"Vocal: Chiaki"**. Models derived from its output are non-commercial
+only. Its vocoder is Apache-2.0. The full terms copy is in `documentation/SINGING.md`.
 
 ## Subtitle font
 
