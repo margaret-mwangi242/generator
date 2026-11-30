@@ -258,7 +258,7 @@ def compose(timeline: dict, style: str = "playful", key: str | None = None, seed
             notes = _melody_for_line(ln["syllables"], ln["bars"] * bpb, f"{sec}-{li}", root, chords, seed, end_deg, bpb)
             for sb, lb, m in notes:
                 lead.add(ln["start"] + sb * beat, instrument(st["lead"], m, lb * beat), 0.9)
-                events.append({"t": ln["start"] + sb * beat, "midi": m})
+                events.append({"t": ln["start"] + sb * beat, "midi": m, "dur": lb * beat, "line": ln["index"]})
         # intro hook: play the first chorus line melody on the lead instrument
         chorus_lines = [l for l in timeline["lines"] if l["section"] == "chorus"]
         if chorus_lines:

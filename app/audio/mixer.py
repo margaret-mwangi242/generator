@@ -49,7 +49,7 @@ def mix(music: np.ndarray, narration: list[dict], timeline: dict, sfx_events: li
         if li >= len(lines):
             continue
         x, _sr = synth.read_wav(item["path"])
-        start = int((lines[li]["start"] + 0.05) * SR)
+        start = int((lines[li]["start"] + item.get("offset", lines[li].get("voice_offset", 0.05))) * SR)
         end = min(total_n, start + len(x))
         if start >= total_n:
             continue

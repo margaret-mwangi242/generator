@@ -65,6 +65,8 @@ def options():
         "languages": {"en": "English"},
         "animation_styles": {"bouncy": "Bouncy & cheerful", "gentle": "Gentle & calm"},
         "durations": [30, 45, 60, 90, 120, 180],
+        "vocal_modes": {"spoken": "Spoken narration (rhythmic speech)",
+                        "singing_style": "Singing-style vocals (pitch-controlled speech) - not genuine singing"},
         "templates": TEMPLATES,
     }
 

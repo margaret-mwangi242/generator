@@ -16,9 +16,10 @@ topic = sys.argv[1] if len(sys.argv) > 1 else "a happy bunny hopping in the gard
 duration = int(sys.argv[2]) if len(sys.argv) > 2 else 30
 quality = sys.argv[3] if len(sys.argv) > 3 else "draft"
 aspect = sys.argv[4] if len(sys.argv) > 4 else "16:9"
+extra = dict(a.split("=", 1) for a in sys.argv[5:])  # e.g. vocal_mode=singing_style
 
 with TestClient(app) as c:
-    p = c.post("/api/projects", json={"settings": {"topic": topic, "duration": duration, "aspect": aspect}}).json()
+    p = c.post("/api/projects", json={"settings": {"topic": topic, "duration": duration, "aspect": aspect, **extra}}).json()
     print("project", p["id"])
     job = c.post(f"/api/projects/{p['id']}/generate", json={"quality": quality}).json()
     print("job", job["id"])

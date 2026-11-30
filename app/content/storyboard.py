@@ -253,7 +253,7 @@ def apply_timeline(storyboard: dict, timeline: dict, transition_seconds: float =
             s["speech"] = []
             for i in range(ls, le + 1):
                 ln = tl_lines[i]
-                v0 = ln["start"] - start + 0.05          # narration is placed 50 ms after the downbeat
+                v0 = ln["start"] - start + ln.get("voice_offset", 0.05)   # spoken narration starts 50 ms after the downbeat
                 seg = {"start": round(v0, 4), "end": round(v0 + ln["speech"], 4), "syllables": ln["syllables"]}
                 if ln.get("visemes"):
                     seg["visemes"] = [{"t": round(v0 + v["t"], 3), "d": v["d"], "v": v["v"]} for v in ln["visemes"]]

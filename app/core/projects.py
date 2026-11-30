@@ -19,7 +19,7 @@ DEFAULT_SETTINGS = {
     "title": "", "topic": "", "description": "", "category": "auto", "language": "en", "age_group": "3-5",
     "duration": 45, "animation_style": "bouncy", "characters": [], "environment": "auto",
     "music_style": "auto", "music_key": "auto", "voice": "", "voice_style": "bright", "voice_rate": 0,
-    "narration": True, "melody": True, "subtitles": True, "sfx": True, "quality": "draft",
+    "narration": True, "vocal_mode": "spoken", "vocal_shift": 0, "melody": True, "subtitles": True, "sfx": True, "quality": "draft",
     "aspect": "16:9", "fps": None, "seed": None, "music_volume": 0.8, "voice_volume": 1.0, "sfx_volume": 0.6,
 }
 

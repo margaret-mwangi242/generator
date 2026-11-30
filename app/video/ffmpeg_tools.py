@@ -122,11 +122,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             # word-by-word highlight from the speech engine's real word timings
             wt = ln["words"]
             parts = []
-            lead = int(round((0.05 + wt[0]["t"] - 0.02) * 100))
+            lead = int(round((ln.get("voice_offset", 0.05) + wt[0]["t"] - 0.02) * 100))
             if lead > 0:
                 parts.append(f"{{\\k{lead}}}")
             for k, w in enumerate(wt):
-                nxt = wt[k + 1]["t"] if k + 1 < len(wt) else ln["speech"]
+                nxt = wt[k + 1]["t"] if k + 1 < len(wt) else max(ln["speech"], w["t"] + 0.4)
                 cs = max(5, int(round((nxt - w["t"]) * 100)))
                 parts.append(f"{{\\kf{cs}}}{w['text'].replace('{', '(').replace('}', ')')}")
             text = " ".join(parts)
@@ -211,3 +211,41 @@ def extract_thumbnail(video: Path, out: Path, at: float, width: int):
            "-frames:v", "1", "-vf", f"scale={width}:-2", str(out)]
     subprocess.run(cmd, capture_output=True, creationflags=process.CREATE_NO_WINDOW, timeout=120)
     return out.exists()
+
+
+SPEAKER_COLOURS = ["&H0035D8FF", "&H00F7C13E", "&H0071D65B", "&H00FF8FBF", "&H00F7A63E", "&H008FE3FF", "&H00E85DC7"]
+
+
+def write_story_ass(timeline: dict, path: Path, width: int, height: int, cast: list[dict], font: str = "Arial"):
+    """Story subtitles: plain lines (no karaoke), coloured per speaker, narrator in white."""
+    portrait = height > width
+    size = int(min(width, height) * (0.062 if portrait else 0.055))
+    margin_v = int(height * (0.12 if portrait else 0.045))
+    colour = {c["id"]: SPEAKER_COLOURS[i % len(SPEAKER_COLOURS)] for i, c in enumerate(cast)}
+
+    def ts(t):
+        t = max(0.0, t)
+        return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
+
+    head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {width}
+PlayResY: {height}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Story,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00481B3A,&H64000000,-1,0,0,0,100,100,0.5,0,1,{max(2, size // 10)},{max(1, size // 24)},2,{int(width * 0.06)},{int(width * 0.06)},{margin_v},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    events = []
+    for ln in timeline["lines"]:
+        text = ln["text"].replace("{", "(").replace("}", ")")
+        col = colour.get(ln["speaker"])
+        if col:
+            text = "{\\c" + col + "}" + text
+        events.append(f"Dialogue: 0,{ts(ln['start'] - 0.05)},{ts(ln['end'] + 0.35)},Story,,0,0,0,,{text}")
+    path.write_text(head + "\n".join(events) + "\n", encoding="utf-8")

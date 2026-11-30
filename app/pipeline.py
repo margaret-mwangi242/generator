@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+
+import numpy as np
 import shutil
 import time
 from pathlib import Path
@@ -95,6 +97,52 @@ def _versioned(path: Path) -> Path:
 
 def _hash(obj) -> str:
     return hashlib.sha1(json.dumps(obj, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def make_sung_vocals(tl: dict, items: list[dict], events: list[dict], out_dir: Path, shift: int, log) -> list[dict]:
+    """Option A: re-pitch each spoken line onto its melody notes (NOT genuine singing).
+
+    Updates the timeline lines in place (words/visemes re-timed, voice_offset 0) and returns
+    narration items for the mixer."""
+    from app.audio import singstyle as SS
+    out_dir.mkdir(parents=True, exist_ok=True)
+    notes = [e for e in events if "line" in e]
+    voice = np.concatenate([synth.read_wav(it["path"])[0] for it in items]) if items else np.zeros(1)
+    vf0 = SS.measure_pitch(voice) or 180.0
+    transpose = SS.vocal_transpose(notes, vf0, shift)
+    log(f"Singing-style vocals: voice pitch {vf0:.0f} Hz, melody transposed {transpose:+d} semitones")
+    narration = []
+    for i, ln in enumerate(tl["lines"]):
+        if i >= len(items):
+            break
+        x, _ = synth.read_wav(items[i]["path"])
+        r = SS.sing_line(x, items[i].get("words", []), items[i].get("visemes", []), ln["text"],
+                         [n for n in notes if n["line"] == i], ln["start"], ln["end"] - ln["start"], transpose)
+        p = out_dir / f"sung_{i:03d}.wav"
+        synth.write_wav(p, r["audio"])
+        ln["words"], ln["visemes"], ln["voice_offset"] = r["words"], r["visemes"], 0.0
+        loud = np.where(np.abs(r["audio"]) > 0.02)[0]
+        ln["speech"] = round(float(loud[-1]) / synth.SR, 3) if len(loud) else ln["speech"]   # sung length
+        narration.append({"path": str(p), "line_index": i, "offset": 0.0})
+    (out_dir / "timing.json").write_text(json.dumps([{"words": l.get("words", []), "visemes": l.get("visemes", []),
+                                                      "speech": l.get("speech")}
+                                                     for l in tl["lines"]]), encoding="utf-8")
+    return narration
+
+
+def apply_sung_timing(tl: dict, out_dir: Path) -> bool:
+    """Re-apply cached singing-style timing to a freshly computed timeline."""
+    f = out_dir / "timing.json"
+    if not f.exists():
+        return False
+    data = json.loads(f.read_text(encoding="utf-8"))
+    if len(data) != len(tl["lines"]):
+        return False
+    for ln, d in zip(tl["lines"], data):
+        ln["words"], ln["visemes"], ln["voice_offset"] = d["words"], d["visemes"], 0.0
+        if d.get("speech"):
+            ln["speech"] = d["speech"]
+    return True
 
 
 def run_generate(job: Job) -> dict:
@@ -193,15 +241,26 @@ def run_generate(job: Job) -> dict:
     style = music_style_for(proj)
     key = None if s.get("music_key") in (None, "", "auto") else s["music_key"]
     mix_key = _hash({"tl": tl, "style": style, "key": key, "seed": s.get("seed"), "melody": s.get("melody", True),
-                     "narr": [n["path"] for n in narration], "speech": speech, "vols": [s.get("music_volume"),
+                     "narr": [n["path"] for n in narration], "speech": speech,
+                     "vocal": [s.get("vocal_mode", "spoken"), s.get("vocal_shift", 0)], "vols": [s.get("music_volume"),
                      s.get("voice_volume"), s.get("sfx_volume")], "sfx": s.get("sfx", True), "sb": sb["scenes"]})
     final_mix = adir / "final_mix.wav"
     mix_marker = adir / "mix_key.txt"
     if final_mix.exists() and mix_marker.exists() and mix_marker.read_text() == mix_key:
         job.log("Audio: reusing cached mix")
+        if narration and s.get("vocal_mode") == "singing_style" and apply_sung_timing(tl, adir / "sung"):
+            SB.apply_timeline(sb, tl, load_settings().get("render", {}).get("transition_seconds", 0.5))
+            proj["timeline"], proj["storyboard"] = tl, sb
+            projects.save(proj)
     else:
         song, _events = music.compose(tl, style, key, int(s.get("seed") or 1), bool(s.get("melody", True)),
                                       bool(narration))
+        if narration and s.get("vocal_mode") == "singing_style":
+            job.set_progress(0.3, "singing-style vocals (pitch-controlled speech)")
+            narration = make_sung_vocals(tl, items, _events, adir / "sung", int(s.get("vocal_shift") or 0), job.log)
+            SB.apply_timeline(sb, tl, load_settings().get("render", {}).get("transition_seconds", 0.5))
+            proj["timeline"], proj["storyboard"] = tl, sb
+            projects.save(proj)
         job.set_progress(0.5, "mixing")
         synth.write_wav(adir / "music.wav", song)
         events = mixer.plan_sfx(sb, tl) if s.get("sfx", True) else []
@@ -424,7 +483,10 @@ def run_audio_preview(job: Job) -> dict:
     s = proj["settings"]
     style = music_style_for(proj)
     key = None if s.get("music_key") in (None, "", "auto") else s["music_key"]
-    song, _ = music.compose(proj["timeline"], style, key, int(s.get("seed") or 1), bool(s.get("melody", True)), bool(narration))
+    song, events = music.compose(proj["timeline"], style, key, int(s.get("seed") or 1), bool(s.get("melody", True)), bool(narration))
+    if narration and s.get("vocal_mode") == "singing_style":
+        narration = make_sung_vocals(proj["timeline"], items, events, CACHE_DIR / pid / "audio_preview_sung",
+                                     int(s.get("vocal_shift") or 0), job.log)
     events = mixer.plan_sfx(proj["storyboard"], proj["timeline"]) if s.get("sfx", True) else []
     mixed = mixer.mix(song, narration, proj["timeline"], events, float(s.get("music_volume", 0.8)),
                       float(s.get("voice_volume", 1.0)), float(s.get("sfx_volume", 0.6)))
@@ -433,6 +495,7 @@ def run_audio_preview(job: Job) -> dict:
     wav = out / f"audio_{pid}.wav"
     synth.write_wav(wav, mixed)
     return {"audio": f"/media/cache/previews/{wav.name}?v={int(time.time())}", "style": style,
+            "vocal_mode": s.get("vocal_mode", "spoken"),
             "bpm": proj["timeline"]["bpm"], "duration": proj["timeline"]["total"]}
 
 

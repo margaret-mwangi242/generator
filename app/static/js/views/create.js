@@ -3,7 +3,7 @@ import { api, characters, environments, elapsed, ENV_EMOJI, esc, fmtDur, options
 const DEFAULTS = {
   title: "", topic: "", description: "", category: "auto", language: "en", age_group: "3-5", duration: 45,
   animation_style: "bouncy", characters: [], environment: "auto", music_style: "auto", music_key: "auto", voice: "",
-  voice_style: "bright", voice_rate: 0, narration: true, melody: true, subtitles: true, sfx: true, quality: "draft",
+  voice_style: "bright", voice_rate: 0, vocal_mode: "spoken", vocal_shift: 0, narration: true, melody: true, subtitles: true, sfx: true, quality: "draft",
   aspect: "16:9", fps: null, music_volume: 0.8, voice_volume: 1.0, sfx_volume: 0.6,
 };
 
@@ -93,6 +93,11 @@ function render() {
         <label class="f">Narration voice</label>
         <div class="row" style="flex-wrap:nowrap">${sel("voice", Object.fromEntries(S.voices.map((v) => [v.id, `${v.name} (${v.gender || v.backend})`])), s.voice)}
           <button class="btn sm" id="testVoice" title="Hear this voice">▶</button></div>
+        <label class="f">Vocal style</label>${sel("vocal_mode", opts.vocal_modes, s.vocal_mode || "spoken")}
+        <div class="two">
+          <div><label class="f">Vocal pitch (semitones)</label>${sel("vocal_shift", Object.fromEntries([-5,-4,-3,-2,-1,0,1,2,3,4,5].map((v) => [v, (v > 0 ? "+" : "") + v])), s.vocal_shift ?? 0)}</div>
+          <div class="small muted" style="padding-top:28px" title="Genuine singing needs the optional OpenUtau add-on (not installed)">Singing-style re-pitches the voice onto the melody. It is <b>not</b> genuine singing.</div>
+        </div>
         <div class="two">
           <div><label class="f">Voice character</label>${sel("voice_style", { bright: "Bright & friendly", natural: "Natural" }, s.voice_style)}</div>
           <div><label class="f">Speed (${s.voice_rate})</label><input type="range" min="-4" max="3" step="1" data-k="voice_rate" value="${s.voice_rate}"></div>
@@ -103,7 +108,7 @@ function render() {
           <label class="toggle"><input type="checkbox" data-k="sfx" ${s.sfx ? "checked" : ""}> Sound effects</label>
           <label class="toggle"><input type="checkbox" data-k="subtitles" ${s.subtitles ? "checked" : ""}> Karaoke subtitles</label>
         </div>
-        <p class="muted small">Narration uses offline Windows voices: they <b>speak</b> the lyrics in rhythm over the music (true singing needs an optional add-on - see README).</p>
+        <p class="muted small">Offline Windows voices. <b>Spoken</b> = rhythmic narration; <b>Singing-style</b> = speech pitch-corrected onto the melody. Genuine sung vocals need the optional OpenUtau add-on (not installed).</p>
       </div>
 
       <div class="card">
@@ -164,7 +169,7 @@ function updateResInfo() {
 function readInput(inp) {
   const k = inp.dataset.k;
   let v = inp.type === "checkbox" ? inp.checked : inp.value;
-  if (["duration", "voice_rate"].includes(k)) v = Number(v);
+  if (["duration", "voice_rate", "vocal_shift"].includes(k)) v = Number(v);
   if (k === "fps") v = v ? Number(v) : null;
   S.settings[k] = v;
 }

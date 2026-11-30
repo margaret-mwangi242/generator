@@ -15,6 +15,8 @@ export async function mount(el, [pid]) {
       ${proj ? `
       <div class="two"><div><label class="f">Music style</label><select data-k="music_style"><option value="auto">✨ Auto</option>${Object.entries(opts.music_styles).map(([k, v]) => `<option value="${k}" ${s.music_style === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
       <div><label class="f">Key</label><select data-k="music_key"><option value="auto">Auto</option>${opts.keys.map((k) => `<option ${s.music_key === k ? "selected" : ""}>${k}</option>`).join("")}</select></div></div>
+      <label class="f">Vocal style</label><select data-k="vocal_mode">${Object.entries(opts.vocal_modes).map(([k, v]) => `<option value="${k}" ${(s.vocal_mode || "spoken") === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
+      <label class="f">Vocal pitch (semitones) <span id="v_vocal_shift">${s.vocal_shift || 0}</span></label><input type="range" min="-5" max="5" step="1" data-k="vocal_shift" value="${s.vocal_shift || 0}">
       <label class="f">Music volume <span id="v_music_volume">${s.music_volume}</span></label><input type="range" min="0" max="1.2" step="0.05" data-k="music_volume" value="${s.music_volume}">
       <label class="f">Voice volume <span id="v_voice_volume">${s.voice_volume}</span></label><input type="range" min="0" max="1.5" step="0.05" data-k="voice_volume" value="${s.voice_volume}">
       <label class="f">Sound effects volume <span id="v_sfx_volume">${s.sfx_volume}</span></label><input type="range" min="0" max="1.2" step="0.05" data-k="sfx_volume" value="${s.sfx_volume}">
@@ -80,7 +82,7 @@ export async function mount(el, [pid]) {
       const job = await api(`/api/projects/${pid}/audio-preview`, { body: { voice: true } });
       watchJob(job.id, (j) => {
         if (j.status === "succeeded") {
-          out.innerHTML = `<audio controls autoplay src="${j.result.audio}"></audio><div class="muted small">${esc(j.result.style)} · ${j.result.bpm} BPM · ${fmtDur(j.result.duration)}</div>`;
+          out.innerHTML = `<audio controls autoplay src="${j.result.audio}"></audio><div class="muted small">${esc(j.result.style)} · ${j.result.bpm} BPM · ${fmtDur(j.result.duration)} · vocals: ${j.result.vocal_mode === "singing_style" ? "singing-style (pitch-controlled speech, not genuine singing)" : "spoken narration"}</div>`;
         } else if (["failed", "cancelled"].includes(j.status)) out.innerHTML = `<div class="notice err">${esc(j.error || j.status)}</div>`;
         else out.innerHTML = `<div class="notice info"><span class="spin dark"></span> ${esc(j.message)}</div>`;
       });

@@ -94,7 +94,24 @@ def lowpass(x: np.ndarray, k: int) -> np.ndarray:
 
 
 # ----------------------------------------------------------------------------- instruments
+_NOTE_CACHE: dict = {}
+
+
 def instrument(name: str, midi: float, dur: float, vel: float = 1.0) -> np.ndarray:
+    """Render one note. Identical notes are cached (songs and long stories repeat them a lot)."""
+    key = (name, round(float(midi), 3), round(float(dur), 3))
+    x = _NOTE_CACHE.get(key)
+    if x is None:
+        if len(_NOTE_CACHE) > 4000:
+            _NOTE_CACHE.clear()
+        x = _instrument(name, midi, dur)
+        x.setflags(write=False)
+        _NOTE_CACHE[key] = x
+    return x * vel if vel != 1.0 else x
+
+
+def _instrument(name: str, midi: float, dur: float) -> np.ndarray:
+    vel = 1.0
     f = midi_to_hz(midi)
     if name == "glock":
         x = additive(f, max(dur, 0.6), [(1, 1, 2.5), (2.76, 0.35, 5), (5.4, 0.12, 9), (8.93, 0.04, 14)], 0.002, 0.05)
@@ -131,7 +148,20 @@ def instrument(name: str, midi: float, dur: float, vel: float = 1.0) -> np.ndarr
 
 
 # ----------------------------------------------------------------------------- drums
+_DRUM_CACHE: dict = {}
+
+
 def drum(name: str, vel: float = 1.0, seed: int = 0) -> np.ndarray:
+    key = (name, seed)
+    if key not in _DRUM_CACHE:
+        x = _drum(name, seed)
+        x.setflags(write=False)
+        _DRUM_CACHE[key] = x
+    return _DRUM_CACHE[key] * vel
+
+
+def _drum(name: str, seed: int = 0) -> np.ndarray:
+    vel = 1.0
     rng = np.random.default_rng(seed + sum(map(ord, name)))
     if name == "kick":
         n = int(0.35 * SR)
