@@ -316,7 +316,8 @@ def run_generate_story(job: Job) -> dict:
     total_frames = sum(sp["frames"] for sp in specs)
     from app.core import estimate as EST
     est = total_frames * EST.seconds_per_frame(width, height, preset["samples"])
-    job.log(f"Rendering {sum(1 for sp in specs if not clip_ok(sp))} of {len(specs)} scenes, {total_frames} frames "
+    need = sum(1 for sp in specs if not clip_ok(sp) and not BR.scene_done(sp))
+    job.log(f"{need} of {len(specs)} scenes still need rendering (others are cached); {total_frames} frames in total "
             f"at {width}x{height} {fps} fps (rough estimate {est / 60:.0f} min on this laptop)")
     to_render = [sp for sp in specs if not clip_ok(sp) or (sp.get("thumbnail") and not thumb_tmp.exists())]
     if to_render:

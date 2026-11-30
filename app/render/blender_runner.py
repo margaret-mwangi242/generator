@@ -164,10 +164,21 @@ def render_scenes(specs: list[dict], job_dir: Path, cancel: threading.Event, log
         job_file.write_text(json.dumps({"mode": "scenes", "scenes": remaining}), encoding="utf-8")
         current = {"id": ""}
         stop = threading.Event()
+        kill = threading.Event()          # set on user cancel OR when Blender stalls
+        stall = {"hit": False, "count": -1, "since": time.time()}
+        stall_limit = float(load_settings().get("render", {}).get("stall_minutes", 30)) * 60
 
         def poller():
             while not stop.wait(1.0):
                 progress_now(current["id"])
+                if cancel is not None and cancel.is_set():
+                    kill.set()
+                n = sum(count_frames(Path(s["frames_dir"])) for s in remaining)
+                if n != stall["count"]:
+                    stall["count"], stall["since"] = n, time.time()
+                elif time.time() - stall["since"] > stall_limit:
+                    stall["hit"] = True
+                    kill.set()
 
         th = threading.Thread(target=poller, daemon=True)
         th.start()
@@ -193,10 +204,19 @@ def render_scenes(specs: list[dict], job_dir: Path, cancel: threading.Event, log
             elif "Error" in line or "Traceback" in line or line.startswith("  File"):
                 log("Blender: " + line)
 
+        # the overall limit scales with the work (a 10-minute story is ~7000 frames); the stall watchdog
+        # above is what catches a genuinely hung Blender
+        frames_left = sum(s["frames"] for s in remaining)
+        timeout = max(float(load_settings().get("render", {}).get("blender_timeout_seconds", 7200)),
+                      frames_left * 20.0 + 1800)
         try:
             code = process.run([blender(), "-b", "--factory-startup", "--python", str(RENDER_SCRIPT), "--",
-                                str(job_file)], on_line, cancel,
-                               timeout=load_settings().get("render", {}).get("blender_timeout_seconds", 7200))
+                                str(job_file)], on_line, kill, timeout=timeout)
+        except process.Cancelled:
+            if stall["hit"]:
+                raise RuntimeError(f"Blender produced no new frame for {int(stall_limit / 60)} minutes and was stopped. "
+                                   "Press Retry - finished scenes are kept.")
+            raise
         finally:
             stop.set()
             th.join(timeout=2)

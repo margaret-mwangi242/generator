@@ -43,6 +43,10 @@ def line_to_notes(text: str, notes: list[dict], bpm: float) -> list[dict]:
     contiguous within each word so OpenUtau joins the syllables ('+' continuation notes)."""
     tps = bpm / 60.0 * TICKS
     words = _words(text)
+    # what subtitles show: the original words with their capitals and punctuation
+    shown = [t for t in text.split() if re.search(r"[A-Za-z]", t)]
+    if len(shown) != len(words):
+        shown = re.findall(r"[A-Za-z']+", text)
     syl = [max(1, count_syllables_word(w)) for w in words]
     notes = sorted(notes, key=lambda n: n["t"])
     if not notes or not words:
@@ -56,10 +60,10 @@ def line_to_notes(text: str, notes: list[dict], bpm: float) -> list[dict]:
         notes[k:k + 1] = [dict(a, dur=half), dict(a, t=a["t"] + half, dur=half)]
     out = []
     i = 0
-    for w, n_syl in zip(words, syl):
+    for w, disp, n_syl in zip(words, shown, syl):
         for k in range(n_syl):
             n = notes[i]
-            out.append({"word": w, "lyric": w if k == 0 else "+", "t": n["t"], "dur": n["dur"], "midi": n["midi"]})
+            out.append({"word": disp, "lyric": w if k == 0 else "+", "t": n["t"], "dur": n["dur"], "midi": n["midi"]})
             i += 1
     for n in notes[i:]:                       # extra notes extend the final vowel (melisma)
         out.append({"word": out[-1]["word"], "lyric": "+~", "t": n["t"], "dur": n["dur"], "midi": n["midi"]})
