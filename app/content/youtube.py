@@ -54,9 +54,18 @@ def build_metadata(project: dict, duration: float, aspect: str) -> dict:
             seen.add(t)
             uniq.append(t)
     keywords = [t for t in uniq[:12]]
+    playlist = {"counting": "Learning Songs: Numbers", "alphabet": "Learning Songs: ABC", "colors": "Learning Songs: Colors",
+                "shapes": "Learning Songs: Shapes", "bedtime": "Bedtime Songs & Lullabies", "good_habits": "Good Habits Songs",
+                "dance": "Dance & Move Songs", "good_morning": "Morning Songs", "story": "Story Songs",
+                "animal": "Animal Songs"}.get(category, "Nursery Rhymes")
+    if project.get("series"):
+        playlist = project["series"]["name"]
+    if project["settings"].get("vocal_mode") == "singing_style":
+        desc.append("Vocals: computer voice pitch-matched to the melody (singing-style).")
     return {"title": yt_title, "description": "\n".join(desc)[:4900], "tags": uniq,
             "category_id": CATEGORY_IDS["education"] if category in EDUCATIONAL else CATEGORY_IDS["film"],
             "made_for_kids": True, "privacy": "private", "is_short": is_short, "suggested_keywords": keywords,
+            "suggested_playlist": playlist, "audience": "Made for kids (COPPA)",
             "language": project["settings"].get("language", "en")}
 
 
@@ -141,6 +150,9 @@ def build_story_metadata(project: dict, duration: float, aspect: str) -> dict:
                 "new_friend": "Friendship Stories", "lost_home": "Animal Adventure Stories",
                 "lost_item": "Animal Adventure Stories", "surprise": "Celebration Stories",
                 "explorer": "Adventure Stories"}.get(plot, "Animated Stories")
+    if project.get("series"):
+        playlist = project["series"]["name"]
+        desc.insert(1, f"Episode {project['series']['episode']} of {project['series']['name']}.")
     yt_title = (f"{title} #Shorts" if is_short else f"{title} | Animated Story for Kids")[:100]
     return {"title": yt_title, "description": "\n".join(desc)[:4900], "tags": list(dict.fromkeys(tags)),
             "category_id": CATEGORY_IDS["film"], "made_for_kids": True, "privacy": "private", "is_short": is_short,

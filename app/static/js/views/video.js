@@ -108,7 +108,8 @@ async function youtubePanel(el, pid) {
     <label class="f">Description</label><textarea id="ytd" rows="6">${esc(m.description)}</textarea>
     <label class="f">Tags</label><textarea id="ytg" rows="2">${esc(m.tags.join(", "))}</textarea>
     <div class="kv" style="margin-top:8px"><div>Category</div><div>${m.category_id === "27" ? "Education" : "Film &amp; Animation"}</div>
-      <div>Made for kids</div><div>Yes (required for children's content)</div><div>Keywords</div><div class="small">${esc(m.suggested_keywords.join(", "))}</div></div>
+      <div>Made for kids</div><div>Yes (required for children's content)</div>
+      <div>Playlist</div><div>${esc(m.suggested_playlist || "-")}</div><div>Keywords</div><div class="small">${esc(m.suggested_keywords.join(", "))}</div></div>
     <div class="row" style="margin-top:10px"><button class="btn sm" id="yts">💾 Save</button><button class="btn sm" id="ytc">📋 Copy all</button>
       <button class="btn sm cool" id="ytu" ${st.ready ? "" : "disabled"} title="${st.ready ? "Upload as a PRIVATE video" : "Not configured"}">⬆ Upload (private)</button></div>
     ${st.ready ? "" : `<div class="notice info" style="margin-top:10px">Uploading is optional and switched off. To enable it you need your own free Google API credentials - see <b>documentation/YOUTUBE.md</b>. You can always upload the MP4 manually in YouTube Studio.</div>`}`;

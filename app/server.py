@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from app import __version__, pipeline, story_pipeline
 from app.content import story_engine as SE
 from app.core import estimate as EST
+from app.core import series as SERIES
 from app.audio import sfx, tts
 from app.content import lyrics as L
 from app.content import rhyme_engine, safety, storyboard as SB, timeline as TL, youtube
@@ -460,6 +461,8 @@ def update_story(pid: str, body: dict = Body(...)):
     proj["timeline"] = None
     if "voices" in body:
         proj["voices"] = {**(proj.get("voices") or {}), **body["voices"]}
+        if proj.get("series"):
+            SERIES.remember_voices(proj["series"]["id"], proj["voices"])
     proj["safety"] = safety.check_text(SE.story_to_text(story))
     projects.save(proj)
     return _story_payload(proj)
@@ -475,6 +478,44 @@ def regenerate_story_scene(pid: str, n: int):
     proj["timeline"] = None
     projects.save(proj)
     return _story_payload(proj)
+
+
+# ----------------------------------------------------------------------------- series
+@app.get("/api/series")
+def list_series():
+    return SERIES.list_all()
+
+
+@app.post("/api/series")
+def create_series(body: dict = Body(...)):
+    try:
+        return SERIES.create(body)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/series/{sid}/episodes")
+def new_episode(sid: str, body: dict = Body(...)):
+    idea = (body.get("idea") or "").strip()
+    if not idea:
+        raise HTTPException(400, "Type an idea for the episode")
+    check = safety.check_text(idea)
+    if not check["ok"]:
+        raise HTTPException(400, "; ".join(check["issues"]))
+    mode = body.get("mode", "story")
+    if mode not in ("song", "story"):
+        raise HTTPException(400, "mode must be song or story")
+    try:
+        return SERIES.new_episode(sid, mode, idea, float(body.get("minutes") or 3))
+    except KeyError:
+        raise HTTPException(404, "Series not found")
+
+
+@app.delete("/api/series/{sid}")
+def delete_series(sid: str):
+    if not SERIES.delete(sid):
+        raise HTTPException(404, "Series not found")
+    return {"deleted": sid, "note": "Episode projects and videos were kept."}
 
 
 @app.get("/api/projects/{pid}/estimate")

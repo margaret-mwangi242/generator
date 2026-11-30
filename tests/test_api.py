@@ -77,3 +77,23 @@ def test_storage_and_jobs(client):
     assert client.get("/api/storage").json()["disk_total"] > 0
     assert isinstance(client.get("/api/jobs").json(), list)
     assert client.get("/api/audio/sfx").json()
+
+
+def test_series_episodes(client):
+    s = client.post("/api/series", json={"name": "Test Friends", "characters": ["bunny", "frog"],
+                                         "environments": ["forest", "snow"]}).json()
+    try:
+        e1 = client.post(f"/api/series/{s['id']}/episodes", json={"mode": "story", "idea": "the friends find a lost kite", "minutes": 1}).json()
+        e2 = client.post(f"/api/series/{s['id']}/episodes", json={"mode": "song", "idea": "a counting song"}).json()
+        assert e1["settings"]["characters"] == ["bunny", "frog"] == e2["settings"]["characters"]
+        assert e1["mode"] == "story" and e2["mode"] == "song"
+        assert e1["settings"]["environment"] == "forest" and e2["settings"]["environment"] == "snow"
+        listed = [x for x in client.get("/api/series").json() if x["id"] == s["id"]][0]
+        assert [e["id"] for e in listed["episode_list"]] == [e1["id"], e2["id"]]
+        st = client.post(f"/api/projects/{e1['id']}/story", json={}).json()
+        assert st["story"]["cast"][0]["id"] == "bunny"
+        assert client.post(f"/api/series/{s['id']}/episodes", json={"mode": "story", "idea": ""}).status_code == 400
+    finally:
+        client.delete(f"/api/series/{s['id']}")
+        for e in (e1, e2):
+            client.delete(f"/api/projects/{e['id']}")

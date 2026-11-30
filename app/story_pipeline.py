@@ -224,8 +224,10 @@ def run_generate_story(job: Job) -> dict:
         raise RuntimeError("Project not found")
     pdir = projects.project_dir(pid)
     s = proj["settings"]
-    proj["status"] = "generating"
-    projects.save(proj)
+    prev_status = proj.get("status", "draft")
+    if not job.params.get("only_scene"):
+        proj["status"] = "generating"
+        projects.save(proj)
 
     job.stage("validate")
     for tool in ("blender", "ffmpeg", "ffprobe"):
@@ -349,6 +351,10 @@ def run_generate_story(job: Job) -> dict:
         prev_dir.mkdir(exist_ok=True)
         dst = prev_dir / f"{pid}_{specs[0]['id']}.mp4"
         shutil.copyfile(clip, dst)
+        p2 = projects.get(pid)
+        if p2 and p2.get("status") == "generating":
+            p2["status"] = prev_status if prev_status != "generating" else "draft"
+            projects.save(p2)
         return {"preview": f"/media/cache/previews/{dst.name}?v={int(time.time())}", "scene": int(only)}
 
     job.stage("assemble")

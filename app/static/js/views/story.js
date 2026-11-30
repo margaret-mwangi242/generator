@@ -106,7 +106,7 @@ function voicesHtml() {
   return `<table class="t"><thead><tr><th>Who</th><th>Voice</th><th>Pitch</th><th>Speed</th><th></th></tr></thead><tbody>${speakers.map((sp) => {
     const v = S.voicesMap[sp.id] || {};
     return `<tr data-voice="${sp.id}"><td><b>${esc(sp.name)}</b><div class="muted small" data-label>${esc(S.labels[sp.id] || "")}</div></td>
-      <td><select data-vf="voice">${vopts.replace(`value="${esc(v.voice)}"`, `value="${esc(v.voice)}" selected`)}</select></td>
+      <td><select data-vf="voice" style="min-width:92px;padding:6px">${vopts.replace(`value="${esc(v.voice)}"`, `value="${esc(v.voice)}" selected`)}</select></td>
       <td><input type="range" min="0.7" max="1.6" step="0.02" value="${v.pitch || 1}" data-vf="pitch" title="pitch"></td>
       <td><input type="range" min="-3" max="3" step="1" value="${v.rate || 0}" data-vf="rate" title="speed"></td>
       <td><button class="btn sm" data-test="${sp.id}" title="Hear this voice">▶</button></td></tr>`;
@@ -141,11 +141,11 @@ function renderScript() {
           <button class="btn sm danger" data-del="${i}" title="Delete scene">🗑</button></div></div>
       <div class="list" style="margin-top:8px">${sc.lines.map((l, k) => `
         <div class="item" data-li="${k}" style="padding:6px 8px;gap:6px;flex-wrap:wrap">
-          <select data-lf="speaker" style="width:110px;padding:5px">${speakerOpts.map(([id, n]) => `<option value="${id}" ${id === l.speaker ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
-          <select data-lf="emotion" style="width:100px;padding:5px">${EMOTIONS.map((e) => `<option ${e === l.emotion ? "selected" : ""}>${e}</option>`).join("")}</select>
-          <select data-lf="action" style="width:115px;padding:5px">${["", ...ACTIONS_QUICK].map((a) => `<option value="${a}" ${a === (l.action || "") ? "selected" : ""}>${a || "(auto)"}</option>`).join("")}</select>
-          <input type="text" data-lf="text" value="${esc(l.text)}" style="flex:1;min-width:220px;padding:6px 10px">
-          <button class="btn sm danger" data-dl="${k}" title="Delete line">✕</button></div>`).join("")}
+          <select data-lf="speaker" style="width:110px;padding:5px" title="Who speaks">${speakerOpts.map(([id, n]) => `<option value="${id}" ${id === l.speaker ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+          <select data-lf="emotion" style="width:100px;padding:5px" title="Emotion (face)">${EMOTIONS.map((e) => `<option ${e === l.emotion ? "selected" : ""}>${e}</option>`).join("")}</select>
+          <select data-lf="action" style="width:115px;padding:5px" title="What the character does">${["", ...ACTIONS_QUICK].map((a) => `<option value="${a}" ${a === (l.action || "") ? "selected" : ""}>${a || "(auto)"}</option>`).join("")}</select>
+          <button class="btn sm danger" data-dl="${k}" title="Delete line" style="margin-left:auto">✕</button>
+          <input type="text" data-lf="text" value="${esc(l.text)}" style="flex-basis:100%;padding:6px 10px"></div>`).join("")}
         <button class="btn sm ghost" data-al="${i}" style="width:fit-content">＋ Add line</button>
       </div>
       <div class="scene-out" id="prev_${sc.index}"></div>
