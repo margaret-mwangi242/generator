@@ -99,10 +99,19 @@ def build_character(cdef: dict, prefix: str, loc=(0, 0, 0)) -> Rig:
         else:
             # the monkey's face mask sits on top of the head, so its eyes sit a little further out
             ep = empty(f"{prefix}_eye_{side}", on_head(s * eye_x, eye_z, 0.05 if sp == "monkey" else 0.01), head)
-        sphere(f"{prefix}_pupil_{side}", 0.105, (0, 0.03, 0), (0.85, 0.5, 1.15), m_eye, ep)
-        sphere(f"{prefix}_shine_{side}", 0.032, (0.035, -0.035, 0.045), (1, 0.6, 1), m_white, ep, seg=12, rings=8)
-        sphere(f"{prefix}_shine2_{side}", 0.016, (-0.03, -0.035, -0.04), (1, 0.6, 1), m_white, ep, seg=10, rings=6)
+        # pupils + sparkles hang under a "look" pivot so the eyes can glance around
+        look = empty(f"{prefix}_look_{side}", (0, 0, 0), ep)
+        sphere(f"{prefix}_pupil_{side}", 0.105, (0, 0.03, 0), (0.85, 0.5, 1.15), m_eye, look)
+        sphere(f"{prefix}_shine_{side}", 0.032, (0.035, -0.035, 0.045), (1, 0.6, 1), m_white, look, seg=12, rings=8)
+        sphere(f"{prefix}_shine2_{side}", 0.016, (-0.03, -0.035, -0.04), (1, 0.6, 1), m_white, look, seg=10, rings=6)
         rig["eyes"].append(ep)
+        rig.setdefault("looks", []).append(look)
+        # eyelid: head-coloured shell hinged at the top of the eye; scale z 0 = open, 1 = closed
+        lid_m = m_body if sp == "frog" else m_head
+        lid = empty(f"{prefix}_lid_{side}", (ep.location.x, ep.location.y - 0.006, ep.location.z + 0.13), head)
+        sphere(f"{prefix}_lidm_{side}", 0.118, (0, 0, -0.13), (0.98, 0.72, 1.2), lid_m, lid, seg=20, rings=12)
+        lid.scale = (1, 1, 0.02)
+        rig.setdefault("lids", []).append(lid)
         # eyebrows
         brow = tube_arc(f"{prefix}_brow_{side}", 0.07, 0.014, math.radians(40), math.radians(140),
                         (s * eye_x, 0, 0), (0, 0, 0), m_dark, head, nu=10, nv=6)
@@ -117,6 +126,7 @@ def build_character(cdef: dict, prefix: str, loc=(0, 0, 0)) -> Rig:
 
     # ---- muzzle / nose / mouth
     mouth_z = -0.17
+    muzzle_mouth = None
     if sp in ("bear", "dog", "lion", "cat", "monkey", "panda", "giraffe"):
         mz_scale = {"dog": (1.15, 0.8, 0.85), "lion": (1.0, 0.75, 0.8), "monkey": (1.5, 0.7, 1.2)}.get(sp, (1, 0.7, 0.8))
         mz_col = m_belly if sp != "panda" else material("#FFFFFF", 0.6)
@@ -125,6 +135,11 @@ def build_character(cdef: dict, prefix: str, loc=(0, 0, 0)) -> Rig:
         nose_c = material("#2A1A1A", 0.25, coat=0.6) if sp != "cat" else material(accent_c, 0.3)
         sphere(f"{prefix}_nose", 0.065, (0, mzp[1] - 0.06, mzp[2] + 0.06), (1.3, 0.8, 0.9), nose_c, head, seg=16, rings=10)
         mouth_z = -0.22
+        # the mouth sits on the FRONT of the muzzle (otherwise the muzzle hides it)
+        mzc = (0, mzp[1] + 0.06, mzp[2])
+        mz_r = (0.19 * mz_scale[0], 0.19 * mz_scale[1], 0.19 * mz_scale[2])
+        dz = -0.55 * mz_r[2]
+        muzzle_mouth = (0, mzc[1] - mz_r[1] * math.sqrt(max(0.0, 1 - (dz / mz_r[2]) ** 2)) - 0.004, mzc[2] + dz)
     elif sp == "bunny":
         sphere(f"{prefix}_nose", 0.045, on_head(0, -0.06, 0.0), (1.3, 0.8, 1), material(accent_c, 0.4), head, seg=16, rings=10)
         mouth_z = -0.18
@@ -134,7 +149,10 @@ def build_character(cdef: dict, prefix: str, loc=(0, 0, 0)) -> Rig:
         bp = on_head(0, -0.08, 0.0)
         m_beak = material(accent_c, 0.35, coat=0.3)
         sphere(f"{prefix}_beak_top", 0.2, (0, bp[1] - 0.05, bp[2] + 0.02), (1.0, 0.85, 0.32), m_beak, head)
-        sphere(f"{prefix}_beak_bot", 0.17, (0, bp[1] - 0.02, bp[2] - 0.07), (0.9, 0.8, 0.28), m_beak, head)
+        # lower beak on a hinge so the duck can open its beak while singing
+        jaw = empty(f"{prefix}_jaw", (0, bp[1] + 0.06, bp[2] - 0.03), head)
+        sphere(f"{prefix}_beak_bot", 0.17, (0, -0.08, -0.04), (0.9, 0.8, 0.28), m_beak, jaw)
+        rig["jaw"] = jaw
         mouth_z = None
     elif sp == "elephant":
         m_tr = m_body
@@ -149,7 +167,7 @@ def build_character(cdef: dict, prefix: str, loc=(0, 0, 0)) -> Rig:
         mouth_z = -0.05
 
     if mouth_z is not None:
-        mp = on_head(0, mouth_z, 0.0)
+        mp = muzzle_mouth if muzzle_mouth else on_head(0, mouth_z, 0.0)
         smile = tube_arc(f"{prefix}_smile", 0.1 if sp != "frog" else 0.2, 0.018, math.radians(200), math.radians(340),
                          (0, mp[1] - 0.005, mp[2] + 0.05), (0, 0, 0), m_mouth, head, nu=16, nv=8)
         rig["smile"] = smile
@@ -159,9 +177,7 @@ def build_character(cdef: dict, prefix: str, loc=(0, 0, 0)) -> Rig:
         mouth.scale = (1, 1, 0.15)
         rig["mouth"] = mouth
     else:
-        # duck: animate the lower beak as the mouth
-        mouth = empty(f"{prefix}_mouth", (0, 0, 0), head)
-        rig["mouth"] = mouth
+        rig["mouth"] = None  # duck: the jaw (lower beak) is animated instead
 
     # ---- arms
     m_arm = m_body if sp not in ("panda",) else material(accent_c, 0.6)

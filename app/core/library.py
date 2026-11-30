@@ -23,6 +23,8 @@ ACTIONS = {
     "run": "Running",
     "dance": "Dancing",
     "jump": "Jumping",
+    "cheer": "Cheering (celebrate)",
+    "enter": "Walk in & wave",
     "wave": "Waving",
     "clap": "Clapping",
     "turn": "Turning / spinning",
@@ -30,7 +32,7 @@ ACTIONS = {
     "look_around": "Looking around",
     "sleep": "Sleeping",
 }
-EXPRESSIONS = ["happy", "excited", "surprised", "sleepy", "love"]
+EXPRESSIONS = ["happy", "excited", "surprised", "curious", "sad", "sleepy", "love"]
 CAMERA_SHOTS = {"wide": "Wide shot", "medium": "Medium shot", "close": "Close-up",
                 "low": "Low angle", "high": "High angle"}
 CAMERA_MOVES = {"static": "Static", "dolly_in": "Dolly in", "dolly_out": "Dolly out",

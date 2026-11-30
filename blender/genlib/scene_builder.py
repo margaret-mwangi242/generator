@@ -327,9 +327,10 @@ def build_scene(spec: dict):
         sc_ctx = {"fps": spec["fps"], "frames": spec["frames"], "bpm": spec.get("bpm", 110),
                   "global_start": spec.get("global_start", 0.0), "speech": spec.get("speech", [])}
         animation.animate_character(rig, {"action": c.get("action", "idle"), "expression": c.get("expression", "happy"),
+                                          "expression_start": c.get("expression_start"),
                                           "position": list(pos), "sings": c.get("sings", i == 0)},
                                     sc_ctx, seed=seed + i * 101 + int(spec.get("index", 0)))
-        if i == 0 and c.get("action") in ("walk", "run"):
+        if i == 0 and c.get("action") in ("walk", "run", "enter"):
             lead_path = animation.path_for(c["action"], pos[0], pos[1], pos[0])
         if c.get("action") == "sleep":
             sleepers.append((pos[0], rig["height"]))
