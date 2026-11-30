@@ -62,6 +62,8 @@ def build_metadata(project: dict, duration: float, aspect: str) -> dict:
         playlist = project["series"]["name"]
     if project["settings"].get("vocal_mode") == "singing_style":
         desc.append("Vocals: computer voice pitch-matched to the melody (singing-style).")
+    if project["settings"].get("vocal_mode") == "openutau":
+        desc.append("Vocal: Chiaki")      # required credit (Chiaki voicebank terms)
     return {"title": yt_title, "description": "\n".join(desc)[:4900], "tags": uniq,
             "category_id": CATEGORY_IDS["education"] if category in EDUCATIONAL else CATEGORY_IDS["film"],
             "made_for_kids": True, "privacy": "private", "is_short": is_short, "suggested_keywords": keywords,

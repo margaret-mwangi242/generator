@@ -130,6 +130,71 @@ def make_sung_vocals(tl: dict, items: list[dict], events: list[dict], out_dir: P
     return narration
 
 
+def genuine_singing_vocals(job: Job, tl: dict, events: list[dict], out_dir: Path, proj: dict) -> list[dict]:
+    """Genuine singing (OpenUtau + Chiaki), manual-export workflow.
+
+    Writes the song as an OpenUtau project, opens OpenUtau and WAITS (cancellable) until the
+    user exports File > Export Audio > Mixdown To Wav File to out_dir/song.wav. OpenUtau has
+    no reliable command-line render, so this one click is required."""
+    import subprocess
+    from app.audio import openutau_bridge as OB
+    st = OB.status()
+    if not st["ready"]:
+        raise RuntimeError("Genuine singing needs OpenUtau + the Chiaki voicebank in tools/openutau "
+                           "(see documentation/SINGING.md). Choose 'Singing-style' instead.")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ustx = out_dir / "song.ustx"
+    lines = [{"text": ln["text"], "notes": [e for e in events if e.get("line") == ln["index"]]} for ln in tl["lines"]]
+    info = OB.write_ustx(ustx, lines, tl["bpm"], st["chiaki"], (proj.get("lyrics") or {}).get("title", "GENERATOR song"))
+    key = hashlib.sha1(ustx.read_bytes()).hexdigest()[:12]
+    vocal = out_dir / f"vocal_{key}.wav"
+    if vocal.exists():
+        job.log(f"Genuine singing: reusing your exported vocal ({vocal.name})")
+    else:
+        export = out_dir / "song.wav"
+        keyf = out_dir / "song.key"
+        matches = export.exists() and keyf.exists() and keyf.read_text().strip() == key
+        if export.exists() and not matches:
+            export.replace(out_dir / f"song_previous_{int(time.time())}.wav")   # export of an older song version
+        keyf.write_text(key)
+        if not matches:
+            OB.open_in_openutau(ustx)
+            job.log(f"Opened OpenUtau with {ustx}")
+        msg = f"waiting for your export: OpenUtau > File > Export Audio > Mixdown To Wav File > save as {export}"
+        job.set_progress(None, msg)
+        job.log(msg)
+        deadline = time.time() + 3 * 3600
+        size = -1
+        while True:
+            job.check_cancel()
+            if time.time() > deadline:
+                raise RuntimeError(f"No vocal was exported within 3 hours. Export to {export} and press Retry.")
+            if export.exists():
+                cur = export.stat().st_size
+                if cur == size and cur > 10000:
+                    break
+                size = cur
+            time.sleep(3)
+        res = subprocess.run([tool_path("ffmpeg"), "-y", "-loglevel", "error", "-i", str(export), "-ac", "1", "-ar", "44100",
+                              "-c:a", "pcm_s16le", str(vocal)], capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError("Could not read the exported WAV: " + res.stderr[-300:])
+        job.log(f"Genuine singing: vocal received ({vocal.name})")
+    x, _ = synth.read_wav(vocal)
+    if len(x) < synth.SR or float(np.max(np.abs(x))) < 0.01:
+        raise RuntimeError("The exported vocal is empty or silent - check that the Chiaki track rendered in OpenUtau, then export again.")
+    for ln, t in zip(tl["lines"], info["lines"]):
+        st0 = ln["start"]
+        ln["words"] = [{"t": round(w["t"] - st0, 4), "text": w["text"]} for w in t["words"]]
+        ln["visemes"] = [dict(v, t=round(v["t"] - st0, 4)) for v in OB.sung_visemes(t["notes"])]
+        ln["voice_offset"] = 0.0
+        if t["notes"]:
+            ln["speech"] = round(max(n["t"] + n["dur"] for n in t["notes"]) - st0, 3)
+    (out_dir / "timing.json").write_text(json.dumps([{"words": l.get("words", []), "visemes": l.get("visemes", []),
+                                                      "speech": l.get("speech")} for l in tl["lines"]]), encoding="utf-8")
+    return [{"path": str(vocal), "line_index": 0, "offset": -tl["lines"][0]["start"]}]
+
+
 def apply_sung_timing(tl: dict, out_dir: Path) -> bool:
     """Re-apply cached singing-style timing to a freshly computed timeline."""
     f = out_dir / "timing.json"
@@ -196,7 +261,8 @@ def run_generate(job: Job) -> dict:
     speech = None
     speech_detail = None
     narration = []
-    if s.get("narration", True):
+    genuine = s.get("vocal_mode") == "openutau"
+    if s.get("narration", True) and not genuine:
         job.stage("voice", f"{len(lines)} lines")
         vdir = pdir / "audio" / "voice"
         key = _hash({"lines": lines, "voice": s.get("voice"), "rate": s.get("voice_rate", 0), "style": s.get("voice_style")})
@@ -224,7 +290,7 @@ def run_generate(job: Job) -> dict:
         job.log(f"Narration timing: {n_vis} mouth shapes, {sum(len(d['words']) for d in speech_detail)} words captured")
         job.set_progress(1.0)
     else:
-        job.skip("voice", "narration switched off")
+        job.skip("voice", "vocals come from OpenUtau (genuine singing)" if genuine else "narration switched off")
 
     # 4 ---------------------------------------------------------------- storyboard & timing
     job.stage("storyboard")
@@ -248,13 +314,18 @@ def run_generate(job: Job) -> dict:
     mix_marker = adir / "mix_key.txt"
     if final_mix.exists() and mix_marker.exists() and mix_marker.read_text() == mix_key:
         job.log("Audio: reusing cached mix")
-        if narration and s.get("vocal_mode") == "singing_style" and apply_sung_timing(tl, adir / "sung"):
+        if (narration and s.get("vocal_mode") == "singing_style" and apply_sung_timing(tl, adir / "sung")) or                 (genuine and apply_sung_timing(tl, adir / "openutau")):
             SB.apply_timeline(sb, tl, load_settings().get("render", {}).get("transition_seconds", 0.5))
             proj["timeline"], proj["storyboard"] = tl, sb
             projects.save(proj)
     else:
         song, _events = music.compose(tl, style, key, int(s.get("seed") or 1), bool(s.get("melody", True)),
-                                      bool(narration))
+                                      bool(narration) or genuine)
+        if genuine:
+            narration = genuine_singing_vocals(job, tl, _events, adir / "openutau", proj)
+            SB.apply_timeline(sb, tl, load_settings().get("render", {}).get("transition_seconds", 0.5))
+            proj["timeline"], proj["storyboard"] = tl, sb
+            projects.save(proj)
         if narration and s.get("vocal_mode") == "singing_style":
             job.set_progress(0.3, "singing-style vocals (pitch-controlled speech)")
             narration = make_sung_vocals(tl, items, _events, adir / "sung", int(s.get("vocal_shift") or 0), job.log)

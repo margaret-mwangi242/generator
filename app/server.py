@@ -70,7 +70,9 @@ def options():
         "animation_styles": {"bouncy": "Bouncy & cheerful", "gentle": "Gentle & calm"},
         "durations": [30, 45, 60, 90, 120, 180],
         "vocal_modes": {"spoken": "Spoken narration (rhythmic speech)",
-                        "singing_style": "Singing-style vocals (pitch-controlled speech) - not genuine singing"},
+                        "singing_style": "Singing-style vocals (pitch-controlled speech) - not genuine singing",
+                        **({"openutau": "Genuine singing (OpenUtau + Chiaki) - needs one Export click"}
+                           if __import__("app.audio.openutau_bridge", fromlist=["status"]).status()["ready"] else {})},
         "templates": TEMPLATES,
         "story_durations": SE.DURATIONS, "plots": SE.PLOTS,
     }
