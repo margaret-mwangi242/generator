@@ -10,11 +10,12 @@ export async function mount(el) {
   el.innerHTML = `
   <section class="hero">
     <div>
-      <h1>Make a sing-along video ✨</h1>
+      <h1>Make songs &amp; animated stories ✨</h1>
       <p>Type an idea, press <b>GENERATE VIDEO</b> and GENERATOR writes an original song, composes the music,
       animates 3D characters and delivers a finished MP4, all on this computer.</p>
       <div class="row">
-        <a class="btn white" href="#/create">✨ Create new video</a>
+        <a class="btn white" href="#/create">🎵 Create a song</a>
+        <a class="btn white" href="#/story">📖 Create a story</a>
         <a class="btn" style="background:rgba(255,255,255,.18);color:#fff" href="#/projects">📁 Open a project</a>
       </div>
     </div>
@@ -33,6 +34,11 @@ export async function mount(el) {
     <div class="grid g4" id="tpls">
       ${opts.templates.map((t) => `<div class="tpl" data-t="${t.id}"><span class="em">${t.emoji}</span><div>${esc(t.label)}<div class="muted small">${esc(opts.categories[t.category] || "")}</div></div></div>`).join("")}
     </div>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <div class="card-head"><h3>📖 Story ideas</h3><span class="muted small">Opens the Story Creator</span></div>
+    <div class="grid g4">${STORY_IDEAS.map(([em, label, idea]) => `<div class="tpl" data-st="${esc(idea)}"><span class="em">${em}</span><div>${esc(label)}</div></div>`).join("")}</div>
   </div>
 
   <div class="grid g2" style="margin-top:20px">
@@ -74,6 +80,10 @@ export async function mount(el) {
     </div>
   </div>`;
 
+  el.querySelectorAll("[data-st]").forEach((c) => c.onclick = () => {
+    sessionStorage.setItem("generator.story_template", c.dataset.st);
+    location.hash = "#/story";
+  });
   el.querySelectorAll("[data-t]").forEach((c) => c.onclick = () => {
     sessionStorage.setItem("generator.template", c.dataset.t);
     location.hash = "#/create";
@@ -84,6 +94,13 @@ export async function mount(el) {
     catch (e) { toast(e.message, "err"); }
   });
 }
+
+const STORY_IDEAS = [
+  ["🐰", "The Little Rabbit Who Found His Way Home", "A little rabbit gets lost in the forest and meets different animals who help him find his way home."],
+  ["🐶", "The Lost Red Ball", "A puppy named Max lost his red ball and his friends help him search the village."],
+  ["🐼", "Brave in the Dark", "A little panda is scared of the dark night until her friends show her the stars."],
+  ["🎂", "The Big Surprise", "Friends plan a birthday surprise party for a kind elephant."],
+];
 
 function stat(ico, bg, val, lbl) {
   return `<div class="card stat"><div class="stat-ico" style="background:${bg}">${ico}</div>

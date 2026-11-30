@@ -370,13 +370,22 @@ def run_generate(job: Job) -> dict:
     meta = youtube.build_metadata(proj, info["duration"], aspect)
     meta_path = out_path.with_name(out_path.stem + "_youtube.json")
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    shutil.copyfile(srt, out_path.with_name(out_path.stem + "_lyrics.srt"))
+    srt_out = out_path.with_name(out_path.stem + "_lyrics.srt")
+    shutil.copyfile(srt, srt_out)
+    from app.video import qc as QC
+    job.set_progress(0.5, "quality check")
+    qc = QC.run_qc(out_path, total, width, height, srt_out if s.get("subtitles", True) else None, thumb, meta_path,
+                   bool(burn))
+    job.log("Quality check: " + qc["summary"])
     rel = lambda p: "/media/output/" + p.relative_to(OUTPUT_DIR).as_posix()
     output = {"job_id": job.id, "quality": quality, "aspect": aspect, "width": width, "height": height, "fps": fps,
               "duration": round(info["duration"], 2), "size": info["size"], "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
               "video": rel(out_path), "thumbnail": rel(thumb) if thumb.exists() else None, "youtube": rel(meta_path),
-              "path": str(out_path), "engine": engine}
+              "path": str(out_path), "engine": engine, "qc": qc}
     projects.add_output(pid, output)
+    if not qc["passed"]:
+        fails = [f"{c['name']}: {c['detail']} -> {c['fix']}" for c in qc["checks"] if c["status"] == "fail"]
+        raise RuntimeError("Quality check failed (video kept for inspection): " + " | ".join(fails))
     job.log(f"Finished: {out_path} ({info['duration']:.1f} s, {info['size'] / 1e6:.1f} MB)")
     return output
 
@@ -501,13 +510,14 @@ def run_audio_preview(job: Job) -> dict:
             "bpm": proj["timeline"]["bpm"], "duration": proj["timeline"]["total"]}
 
 
-def voice_test(voice: str, text: str, rate: int = 0, style: str = "bright") -> str:
+def voice_test(voice: str, text: str, rate: int = 0, style: str = "bright", pitch: float | None = None) -> str:
     out = CACHE_DIR / "previews" / "voice_tests"
-    key = _hash([voice, text, rate, style])
+    key = _hash([voice, text, rate, style, pitch])
     target = out / f"voice_{key}.wav"
     if not target.exists():
         tmp = out / key
-        res = tts.synthesize([text], tmp, voice, rate, style)
+        line = {"text": text, "voice": voice, "rate": rate, "pitch": pitch} if pitch else text
+        res = tts.synthesize([line], tmp, voice, rate, style)
         shutil.move(res[0]["path"], target)
         shutil.rmtree(tmp, ignore_errors=True)
     return f"/media/cache/previews/voice_tests/{target.name}"

@@ -8,8 +8,9 @@ import * as audio from "./views/audio.js";
 import * as video from "./views/video.js";
 import * as jobs from "./views/jobs.js";
 import * as settings from "./views/settings.js";
+import * as story from "./views/story.js";
 
-const routes = { home, create, projects, characters, environments, audio, video, jobs, settings };
+const routes = { home, create, story, projects, characters, environments, audio, video, jobs, settings };
 let current = null;
 
 async function route() {

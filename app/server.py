@@ -290,6 +290,12 @@ def get_project(pid: str):
     proj["lyrics_text"] = L.lyrics_to_text(proj["lyrics"]) if proj.get("lyrics") else ""
     for o in proj.get("outputs", []):
         o["exists"] = Path(o.get("path", "")).exists()
+    tl = proj.get("timeline") or {}
+    for i, s in enumerate((proj.get("story") or {}).get("scenes", [])):
+        p = projects.project_dir(pid) / "scenes" / f"story_{s['id']}.jpg"
+        s["thumb"] = f"/media/projects/{pid}/scenes/story_{s['id']}.jpg?v={int(p.stat().st_mtime)}" if p.exists() else None
+        if tl.get("mode") == "story" and i < len(tl.get("scenes", [])):
+            s["start"], s["duration"] = tl["scenes"][i]["start"], tl["scenes"][i]["duration"]
     for s in (proj.get("storyboard") or {}).get("scenes", []):
         p = projects.project_dir(pid) / "scenes" / f"{s['id']}.jpg"
         s["thumb"] = f"/media/projects/{pid}/scenes/{s['id']}.jpg?v={int(p.stat().st_mtime)}" if p.exists() else None
@@ -597,7 +603,10 @@ def voice_test(body: dict = Body(...)):
     if not check["ok"]:
         raise HTTPException(400, "; ".join(check["issues"]))
     try:
-        url = pipeline.voice_test(body.get("voice", ""), text, int(body.get("rate", 0)), body.get("style", "bright"))
+        pitch = float(body["pitch"]) if body.get("pitch") else None
+        if pitch is not None and not 0.6 <= pitch <= 1.8:
+            raise HTTPException(400, "pitch must be between 0.6 and 1.8")
+        url = pipeline.voice_test(body.get("voice", ""), text, int(body.get("rate", 0)), body.get("style", "bright"), pitch)
     except RuntimeError as exc:
         raise HTTPException(500, str(exc))
     return {"audio": url}

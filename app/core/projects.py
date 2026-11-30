@@ -83,6 +83,8 @@ def update(pid: str, patch: dict) -> dict:
             raise KeyError(pid)
         if "settings" in patch:
             proj["settings"].update({k: v for k, v in patch["settings"].items() if k in DEFAULT_SETTINGS})
+            if proj["settings"].get("mode") in ("song", "story"):
+                proj["mode"] = proj["settings"]["mode"]
         for key in ("title", "lyrics", "storyboard", "timeline", "status", "safety", "story", "voices"):
             if key in patch:
                 proj[key] = patch[key]
@@ -98,6 +100,7 @@ def list_all() -> list[dict]:
             continue
         latest = proj["outputs"][-1] if proj.get("outputs") else None
         out.append({"id": proj["id"], "title": proj.get("title"), "status": proj.get("status"),
+                    "mode": proj.get("mode", "song"),
                     "created": proj.get("created"), "updated": proj.get("updated"),
                     "category": (proj.get("storyboard") or {}).get("category") or proj["settings"].get("category"),
                     "characters": (proj.get("storyboard") or {}).get("characters") or proj["settings"].get("characters"),

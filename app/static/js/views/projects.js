@@ -10,12 +10,12 @@ export async function mount(el) {
     ${list.map((p) => `<tr>
       <td style="width:96px">${p.latest_output?.thumbnail ? `<img src="${esc(p.latest_output.thumbnail)}" style="width:86px;border-radius:8px;display:block">` : `<div style="width:86px;height:48px;border-radius:8px;background:linear-gradient(135deg,#FFE3EE,#E3EEFF);display:flex;align-items:center;justify-content:center">🎵</div>`}</td>
       <td><b>${esc(p.title)}</b><div class="muted small">${esc(p.id)}</div></td>
-      <td class="small">${esc((p.category || "auto").replace("_", " "))}</td>
+      <td class="small">${p.mode === "story" ? "📖 story" : "🎵 " + esc((p.category || "auto").replace("_", " "))}</td>
       <td><span class="badge ${p.status}">${esc(p.status)}</span></td>
       <td>${p.outputs}</td>
       <td class="small">${fmtDate(p.updated)}</td>
       <td style="text-align:right;white-space:nowrap">
-        <a class="btn sm" href="#/create/${p.id}">✏️ Open</a>
+        <a class="btn sm" href="#/${p.mode === "story" ? "story" : "create"}/${p.id}">✏️ Open</a>
         <a class="btn sm" href="#/video/${p.id}">🎬</a>
         <button class="btn sm" data-dup="${p.id}" title="Duplicate">⧉</button>
         <button class="btn sm danger" data-del="${p.id}" data-title="${esc(p.title)}" title="Delete">🗑</button></td></tr>`).join("")}

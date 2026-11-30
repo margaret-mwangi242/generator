@@ -1,3 +1,4 @@
+import { qcHtml } from "./story.js";
 import { api, elapsed, ENV_EMOJI, esc, fmtBytes, fmtDate, fmtDur, options, pct, stagesHtml, toast, watchJob } from "../api.js";
 
 let unwatch = null;
@@ -13,11 +14,15 @@ export async function mount(el, [pid]) {
   const proj = await api(`/api/projects/${pid}`);
   const outs = (proj.outputs || []).slice().reverse();
   const latest = outs[0];
-  const sb = proj.storyboard;
+  const isStory = proj.mode === "story";
+  const sb = isStory && proj.story ? {
+    scenes: proj.story.scenes.map((s) => ({ ...s, kind: "lyrics", section: s.mood, text: s.lines.map((l) => l.text).join(" ").slice(0, 160),
+      description: `${s.lines.length} lines · ${s.environment}`, camera: { shot: "auto", move: "cuts" }, transition: s.transition || "auto" })),
+    total: proj.timeline?.total } : proj.storyboard;
   el.innerHTML = `
   <div class="page-head"><div><h1>Video Studio</h1><p>Preview, final render, scene list, exports and YouTube preparation.</p></div>
     <div class="row"><select id="proj" style="width:300px">${plist.map((p) => `<option value="${p.id}" ${p.id === pid ? "selected" : ""}>${esc(p.title)}</option>`).join("")}</select>
-    <a class="btn ghost" href="#/create/${pid}">✏️ Edit project</a></div></div>
+    <a class="btn ghost" href="#/${isStory ? "story" : "create"}/${pid}">✏️ Edit project</a></div></div>
   <div class="cols" style="grid-template-columns:1fr 400px">
     <div class="grid">
       <div class="card">
@@ -25,7 +30,7 @@ export async function mount(el, [pid]) {
           <div class="row" style="margin-top:12px"><b>${esc(proj.title)}</b><span class="badge ok">${fmtDur(latest.duration)} · ${latest.width}×${latest.height} · ${latest.fps} fps · ${esc(latest.quality)}</span>
           <span class="spacer"></span><a class="btn sm" href="${esc(latest.video)}" download>⬇ MP4</a>
           ${latest.thumbnail ? `<a class="btn sm" href="${esc(latest.thumbnail)}" download>🖼 Thumbnail</a>` : ""}
-          <button class="btn sm" id="openOut">📂 Output folder</button></div>`
+          <button class="btn sm" id="openOut">📂 Output folder</button></div>${latest.qc ? qcHtml(latest.qc) : `<div class="muted small" style="margin-top:8px">No quality report (made before QC existed).</div>`}`
         : `<div class="empty"><div class="big">🎬</div>No video rendered for this project yet.</div>`}
       </div>
       <div class="card">

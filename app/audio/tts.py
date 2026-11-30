@@ -82,7 +82,8 @@ def sapi_voices() -> tuple:
         parts = line.strip().split("|")
         if len(parts) >= 3:
             voices.append({"id": f"sapi:{parts[0]}", "name": parts[0], "language": parts[1], "gender": parts[2],
-                           "backend": "windows", "license": "Built into Windows - see README for publishing notes"})
+                           "backend": "windows",
+                           "license": "Built into Windows. Microsoft's terms neither clearly allow nor forbid monetized use of the speech output - treat commercial use as unverified."})
     return tuple(voices)
 
 

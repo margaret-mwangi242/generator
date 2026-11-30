@@ -111,9 +111,9 @@ def save_hardware(info: dict) -> None:
 # are derived from the short side.
 QUALITY_PRESETS = {
     "draft": {"label": "Draft preview (360p, 12 fps)", "short_side": 360, "fps": 12, "samples": 8, "crf": 23, "x264_preset": "veryfast"},
-    "standard": {"label": "Standard (540p, 24 fps)", "short_side": 540, "fps": 24, "samples": 12, "crf": 21, "x264_preset": "fast"},
-    "hd": {"label": "HD (720p, 24 fps)", "short_side": 720, "fps": 24, "samples": 16, "crf": 20, "x264_preset": "medium"},
-    "fullhd": {"label": "Full HD (1080p, 30 fps) - slow on this laptop", "short_side": 1080, "fps": 30, "samples": 24, "crf": 19, "x264_preset": "medium"},
+    "standard": {"label": "Standard (480p, 24 fps) - balanced", "short_side": 480, "fps": 24, "samples": 10, "crf": 21, "x264_preset": "fast"},
+    "hd": {"label": "High (720p, 24 fps) - slow", "short_side": 720, "fps": 24, "samples": 16, "crf": 20, "x264_preset": "medium"},
+    "fullhd": {"label": "Full HD (1080p, 30 fps) - very slow on this laptop", "short_side": 1080, "fps": 30, "samples": 24, "crf": 19, "x264_preset": "medium"},
 }
 
 ASPECTS = {

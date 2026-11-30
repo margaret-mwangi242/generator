@@ -1,3 +1,4 @@
+import { qcHtml } from "./story.js";
 import { api, characters, environments, elapsed, ENV_EMOJI, esc, fmtDur, options, pct, SPECIES_EMOJI, stagesHtml, toast, watchJob } from "../api.js";
 
 const DEFAULTS = {
@@ -45,7 +46,7 @@ function render() {
   <div class="page-head">
     <div><h1>${p ? esc(p.title) : "Create a new video"}</h1>
       <p>${p ? `Project <code>${esc(p.id)}</code> · <span class="badge ${p.status}">${esc(p.status)}</span>` : "Describe your idea - everything else is automatic."}</p></div>
-    <div class="row">${p ? `<a class="btn ghost" href="#/video/${p.id}">🎬 Video Studio</a><a class="btn ghost" href="#/create">＋ New project</a>` : ""}</div>
+    <div class="row">${p ? `<a class="btn ghost" href="#/video/${p.id}">🎬 Video Studio</a><a class="btn ghost" href="#/create">＋ New project</a>` : `<a class="btn cool" href="#/story">📖 Switch to Animated Story mode</a>`}</div>
   </div>
   <div class="cols">
     <div class="grid">
@@ -410,7 +411,7 @@ function showResult(o) {
       <button class="btn sm" id="openOut">📂 Open output folder</button>
       <a class="btn sm" href="#/video/${S.pid}">🎬 Video Studio &amp; YouTube</a>
       ${o.quality === "draft" ? `<button class="btn sm primary" id="finalRender">✨ Render final quality</button>` : ""}
-    </div>`;
+    </div>${o.qc ? qcHtml(o.qc) : ""}`;
   box.querySelector("#openOut").onclick = () => api("/api/open-folder", { body: { kind: "output", project_id: S.pid } });
   box.querySelector("#finalRender")?.addEventListener("click", () => {
     const q = S.settings.quality === "draft" ? "standard" : S.settings.quality;

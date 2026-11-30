@@ -33,7 +33,7 @@ export async function mount(el, [pid]) {
       <div class="card-head"><h3>🗣️ Narration voices</h3><span class="muted small">Offline · installed on Windows</span></div>
       <textarea id="vtext" rows="2">Hello friends! Let's sing a happy song together!</textarea>
       <div class="list" style="margin-top:10px">${voices.map((v) => `
-        <div class="item"><div class="grow"><div class="t">${esc(v.name)}</div><div class="muted small">${esc(v.language)} · ${esc(v.gender)} · ${esc(v.backend)}</div></div>
+        <div class="item"><div class="grow"><div class="t">${esc(v.name)}</div><div class="muted small">${esc(v.language)} · ${esc(v.gender)} · ${esc(v.backend)}</div><div class="small" style="color:#9A6400">⚖️ ${esc(v.license || "")}</div></div>
         <button class="btn sm" data-voice="${esc(v.id)}" data-style="bright">▶ Bright</button><button class="btn sm" data-voice="${esc(v.id)}" data-style="natural">▶ Natural</button></div>`).join("") || `<div class="notice err">No Windows voices found (Settings › Time &amp; language › Speech).</div>`}
       </div>
       <p class="muted small">Want more natural voices? Optional Piper voices can be added later (see README). Text-to-speech speaks rather than sings.</p>
