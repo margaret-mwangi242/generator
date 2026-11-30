@@ -124,3 +124,12 @@ def test_new_environments_detected():
                        ("climbing the mountain", "mountains"), ("the princess and the castle", "castle"),
                        ("building a snowman in winter", "snow"), ("sailing a boat to the lighthouse", "ocean")]:
         assert R.analyze_topic({"topic": topic})["environment"] == env, topic
+
+
+def test_no_closeups_while_jumping():
+    for seed in range(6):
+        s = {"topic": "jump jump jump little frog", "duration": 90, "seed": seed}
+        sb = SB.build_storyboard(R.generate_lyrics(s), s)
+        for sc in sb["scenes"]:
+            if any(c["action"] in ("jump", "cheer") for c in sc["characters"]):
+                assert sc["camera"]["shot"] != "close"

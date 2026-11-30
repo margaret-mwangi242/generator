@@ -127,7 +127,9 @@ def _shots(tl_lines, S, D, ids, idx, hero) -> list[dict]:
         else:
             spk = idx.get(l["speaker"], 0)
             others = [i for i in range(len(ids)) if i != spk]
-            if dialog_n % 3 == 2 and others:
+            if l.get("action") in ("jump", "cheer", "dance"):
+                shot, move, focus = "medium", "static", None      # leaping characters leave a close-up frame
+            elif dialog_n % 3 == 2 and others:
                 shot, move, focus = "two", "static", [spk, others[0]]
             else:
                 shot, move, focus = "close", ("dolly_in" if dialog_n % 2 else "static"), [spk]

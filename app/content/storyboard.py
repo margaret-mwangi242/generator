@@ -234,6 +234,9 @@ def diversify_cameras(scenes: list[dict]) -> list[dict]:
                 break
         if cam["shot"] == "close" and cam["move"] in ("orbit", "crane_up"):
             cam["move"] = "dolly_in"
+        # characters leap out of a close-up frame - use a medium shot for jumping/cheering
+        if cam["shot"] == "close" and any(c.get("action") in ("jump", "cheer") for c in sc.get("characters", [])):
+            cam["shot"] = "medium" if (prev and prev[0] != "medium") else "wide"
         prev2, prev = prev, (cam["shot"], cam["move"])
     return scenes
 
