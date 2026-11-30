@@ -53,3 +53,27 @@ def test_timeline_carries_visemes_into_scenes():
     lyr = [sc for sc in sb["scenes"] if sc["kind"] == "lyrics"]
     seg = lyr[0]["speech"][0]
     assert seg["visemes"][0]["t"] == pytest.approx(seg["start"] + 0.1, abs=1e-3)
+
+
+def test_event_times_are_rescaled_to_the_audio_clock():
+    # SAPI reports 16 kHz positions while we record 22.05 kHz: everything 1.378x late
+    k = 22050 / 16000
+    vis = [{"t": 0.0, "d": 1.0 * k, "v": 2}, {"t": 1.0 * k, "d": 1.0 * k, "v": 0}]
+    words = [{"t": 1.0 * k, "text": "two"}]
+    w2, v2 = tts.calibrate_events(words, vis, 2.0)
+    assert abs(w2[0]["t"] - 1.0) < 1e-6 and abs(v2[1]["d"] - 1.0) < 1e-6
+    assert tts.calibrate_events(words, vis[:0], 2.0) == (words, [])      # nothing to calibrate against
+
+
+@pytest.mark.skipif(not tts.sapi_voices(), reason="Windows speech not available")
+def test_word_events_match_audible_word_onsets(tmp_path):
+    import numpy as np
+    from app.audio import synth
+    r = tts.synthesize([{"text": "One. Two. Three. Four. Five.", "voice": "", "rate": 0, "pitch": 1.0}], tmp_path)[0]
+    x, sr = synth.read_wav(Path(r["path"]))
+    h = int(sr * 0.02)
+    env = np.array([np.sqrt(np.mean(x[i:i + h] ** 2)) for i in range(0, len(x) - h, h)]) > 0.05
+    onsets = [i * 0.02 for i in range(1, len(env)) if env[i] and not env[i - 1]]
+    assert len(r["words"]) == 5                                   # no words lost off the end
+    for w in r["words"][1:]:                                      # every word within 0.2 s of a real onset
+        assert min(abs(w["t"] - o) for o in onsets) < 0.2, (w, onsets)

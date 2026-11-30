@@ -175,10 +175,14 @@ def build_cast(settings: dict, rng: random.Random) -> list[dict]:
     hero = library.character(hero_id)
     pron = hero.get("pronoun", "she")
     low = " " + idea.lower() + " "
-    if re.search(r"\b(he|his|him|boy)\b", low):
-        pron = "he"
-    elif re.search(r"\b(she|her|girl)\b", low):
-        pron = "she"
+    if hero["species"] not in ("girl", "boy"):        # a girl/boy keeps her/his own pronoun
+        # majority vote: a long idea mentions several characters, one stray "his" must not decide
+        he = len(re.findall(r"\b(he|his|him|boy)\b", low))
+        she = len(re.findall(r"\b(she|her|hers|girl)\b", low))
+        if he > she:
+            pron = "he"
+        elif she > he:
+            pron = "she"
     name = _name_from_idea(idea, hero["noun"]) or hero["name"].split()[0]
     if name == hero["name"].split()[0] and pron != hero.get("pronoun"):
         # e.g. "a little rabbit ... his way home": give the hero a fitting name
@@ -463,6 +467,7 @@ def generate_story(settings: dict) -> dict:
 def _title(plot, hero, rng):
     n = hero["name"]
     noun = library.character(hero["id"])["noun"].title()
+    noun = noun[len("Little "):] if noun.startswith("Little ") else noun     # no "The Little Little Girl"
     return {
         "lost_home": rng.choice([f"The Little {noun} Who Found {('His' if hero['pronoun'] == 'he' else 'Her')} Way Home",
                                  f"{n} Finds the Way Home"]),

@@ -123,3 +123,18 @@ def test_story_api_flow():
             assert bad.status_code == 400 and "unknown action" in bad.json()["detail"]   # clear error, nothing saved
         finally:
             c.delete(f"/api/projects/{p['id']}")
+
+
+def test_hero_pronoun_and_title_follow_the_character():
+    import random
+    from app.content import story_engine as SE
+    # a girl hero stays "she" even when the idea mentions a boy's "his"
+    cast = SE.build_cast({"idea": "a little girl gets lost. Milo hops by and he helps; his ears twitch",
+                          "characters": ["girl"]}, random.Random(1))
+    assert cast[0]["pronoun"] == "she"
+    for seed in range(12):
+        t = SE._title("lost_home", cast[0], random.Random(seed))
+        assert "Little Little" not in t and " His " not in t
+    # an animal hero takes the majority pronoun of the idea
+    c2 = SE.build_cast({"idea": "a little rabbit lost his way, he was sad", "characters": ["bunny"]}, random.Random(1))
+    assert c2[0]["pronoun"] == "he"

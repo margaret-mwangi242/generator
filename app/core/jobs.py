@@ -21,6 +21,37 @@ from .process import Cancelled
 INDEX = JOBS_DIR / "jobs.json"
 
 
+class _FileLock:
+    """Cross-process lock (lock file created exclusively) so two GENERATOR processes never
+    read-merge-write the job history at the same moment. A stale lock (> 10 s) is broken."""
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def __enter__(self):
+        import os
+        deadline = time.time() + 10
+        while True:
+            try:
+                self.fd = os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                return self
+            except FileExistsError:
+                try:
+                    if time.time() - self.path.stat().st_mtime > 10 or time.time() > deadline:
+                        self.path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                time.sleep(0.01)
+
+    def __exit__(self, *exc):
+        import os
+        os.close(self.fd)
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+
 class Job:
     def __init__(self, kind: str, title: str, params: dict, project_id: str | None, stages: list[tuple[str, str, float]]):
         self.id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
@@ -130,12 +161,33 @@ class JobManager:
             self._save_history()
 
     def _save_history(self):
-        INDEX.write_text(json.dumps(self.history[-300:], indent=1), encoding="utf-8")
+        import os
+        tmp = INDEX.with_name(f"jobs.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps(self.history[-300:], indent=1), encoding="utf-8")
+        for _ in range(50):                       # atomic swap; Windows may briefly refuse if a reader has it open
+            try:
+                os.replace(tmp, INDEX)
+                return
+            except PermissionError:
+                time.sleep(0.02)
+        os.replace(tmp, INDEX)
 
     def _record(self, job: Job):
-        with self._lock:
+        with self._lock, _FileLock(INDEX.with_suffix(".lock")):
             d = job.to_dict()
-            self.history = [h for h in self.history if h["id"] != job.id] + [d]
+            # merge with what is on disk: another GENERATOR process (e.g. a test script) may have
+            # recorded its own jobs since we loaded, and must not be overwritten with stale copies
+            try:
+                disk = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else []
+            except (OSError, json.JSONDecodeError):
+                disk = []
+            mine = {h["id"]: h for h in self.history}
+            merged = {h["id"]: h for h in disk}
+            for jid, h in mine.items():
+                if jid in self.jobs or jid not in merged:    # we own live jobs; keep entries the disk lacks
+                    merged[jid] = h
+            merged[job.id] = d
+            self.history = sorted(merged.values(), key=lambda h: h.get("created") or 0)
             self._save_history()
 
     # ---- api

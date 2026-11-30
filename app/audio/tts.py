@@ -135,6 +135,28 @@ def _read_events(path: Path) -> tuple[list, list]:
     return words, vis
 
 
+TIMING_VERSION = 2      # bump when event-time processing changes (invalidates cached speech timing)
+
+
+def calibrate_events(words: list, vis: list, raw_seconds: float) -> tuple[list, list]:
+    """Put SAPI event times on the real audio clock.
+
+    SAPI reports AudioPosition in the engine's own sample clock (16 kHz for Zira/David), even when
+    the wave is written at 22.05 kHz, so raw times run 22050/16000 = 1.378x too late. The viseme
+    track covers the whole utterance, so its reported end must equal the raw audio length: that
+    ratio is the correction, measured per line (works for any voice and any output rate)."""
+    if not vis or raw_seconds <= 0:
+        return words, vis
+    end = max(v["t"] + v["d"] for v in vis)
+    if end <= 0:
+        return words, vis
+    k = raw_seconds / end
+    if abs(k - 1.0) < 0.03 or not 0.4 < k < 1.6:
+        return words, vis
+    return ([dict(w, t=w["t"] * k) for w in words],
+            [dict(v, t=v["t"] * k, d=v["d"] * k) for v in vis])
+
+
 def _resolve_sapi(name: str, log) -> str:
     available = [v["name"] for v in sapi_voices()]
     if not available:
@@ -191,6 +213,8 @@ def synthesize(lines: list, out_dir: Path, voice_id: str = "", rate: int = 0, st
         results = []
         for i, (it, rp) in enumerate(zip(items, raw_paths)):
             x, sr = synth.read_wav(rp)
+            words, vis = _read_events(Path(str(rp) + ".txt"))
+            words, vis = calibrate_events(words, vis, len(x) / sr)
             a, b = trim_bounds(x, sr)
             x = x[a:b]
             speed = it["pitch"]
@@ -200,7 +224,6 @@ def synthesize(lines: list, out_dir: Path, voice_id: str = "", rate: int = 0, st
             p = out_dir / f"line_{i:03d}.wav"
             synth.write_wav(p, y)
             dur = len(y) / synth.SR
-            words, vis = _read_events(Path(str(rp) + ".txt"))
             off = float(a) / sr
 
             def conv(tt):

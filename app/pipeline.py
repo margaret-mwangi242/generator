@@ -265,7 +265,8 @@ def run_generate(job: Job) -> dict:
     if s.get("narration", True) and not genuine:
         job.stage("voice", f"{len(lines)} lines")
         vdir = pdir / "audio" / "voice"
-        key = _hash({"lines": lines, "voice": s.get("voice"), "rate": s.get("voice_rate", 0), "style": s.get("voice_style")})
+        key = _hash({"lines": lines, "voice": s.get("voice"), "rate": s.get("voice_rate", 0), "style": s.get("voice_style"),
+                     "timing": tts.TIMING_VERSION})
         manifest = vdir / "manifest.json"
         cached = None
         if manifest.exists():

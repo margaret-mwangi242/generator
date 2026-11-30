@@ -94,7 +94,7 @@ def synthesize_story(story: dict, voices: dict, vdir: Path, log) -> list[dict]:
     man_p = vdir / "manifest.json"
     man = json.loads(man_p.read_text()) if man_p.exists() else {}
     items = story_line_items(story, voices)
-    keys = [_h(it) for it in items]
+    keys = [_h(dict(it, timing=tts.TIMING_VERSION)) for it in items]   # new timing -> re-record
     todo = [(k, it) for k, it in zip(keys, items) if k not in man or not Path(man[k]["path"]).exists()]
     todo = list({k: it for k, it in todo}.items())
     if todo:
