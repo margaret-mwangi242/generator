@@ -77,6 +77,10 @@ function render() {
         <div class="card-head"><h3><span class="step">3</span>Output</h3></div>
         <div class="two"><div><label class="f">Quality</label>${sel("quality", S.opts.quality, s.quality)}</div>
         <div><label class="f">Aspect</label>${sel("aspect", S.opts.aspects, s.aspect)}</div></div>
+        <div id="cinemaopts" class="small" style="margin-top:8px;${s.quality === "cinema1080" ? "" : "display:none"}">
+          <label><input type="checkbox" data-kb="combine_final" ${s.combine_final !== false ? "checked" : ""}> Combine all scenes into one finished MP4</label><br>
+          <label><input type="checkbox" data-kb="export_parts" ${s.export_parts !== false ? "checked" : ""}> Export 30-60 s parts for CapCut (with audio, no burned-in subtitles) + full WAV, SRT and parts.csv</label>
+        </div>
         <div id="estimate" style="margin-top:10px"></div>
       </div>
     </div>
@@ -218,6 +222,11 @@ function bind() {
     const k = inp.dataset.k;
     S.settings[k] = k === "story_minutes" ? Number(inp.value) : inp.value;
     if ((k === "quality" || k === "aspect") && S.pid) saveSettings().then(refreshEstimate);
+    if (k === "quality") el.querySelector("#cinemaopts").style.display = inp.value === "cinema1080" ? "" : "none";
+  }));
+  el.querySelectorAll("[data-kb]").forEach((inp) => inp.addEventListener("change", () => {
+    S.settings[inp.dataset.kb] = inp.checked;
+    if (S.pid) saveSettings();
   }));
   el.querySelectorAll("[data-char]").forEach((c) => c.onclick = () => {
     const list = S.settings.characters, id = c.dataset.char, i = list.indexOf(id);
@@ -333,16 +342,18 @@ function attach(job) {
     const box = S.el.querySelector("#progress");
     if (!box) return;
     const running = ["running", "queued"].includes(j.status);
-    box.innerHTML = `<hr class="sep"><div class="row between"><b>${running ? "⚙️ " + esc(j.message) : j.status === "succeeded" ? "✅ Story video finished!" : "❌ " + esc(j.status)}</b><span class="muted small">${elapsed(j)}</span></div>
+    box.innerHTML = `<hr class="sep"><div class="row between"><b>${running ? "⚙️ " + esc(j.message) : j.status === "succeeded" ? "✅ Story video finished!" : j.status === "stopped" ? "⏸ Stopped safely - finished work is kept" : j.status === "interrupted" ? "⏸ Interrupted - finished work is kept" : "❌ " + esc(j.status)}</b><span class="muted small">${elapsed(j)}</span></div>
       ${running ? `<div class="bar ${j.progress == null ? "indet" : ""}" style="margin:10px 0"><i style="width:${(j.progress || 0) * 100}%"></i></div><div class="small muted">${pct(j.progress)} overall (stage-weighted, measured)</div>` : ""}
       ${stagesHtml(j)}${j.error ? `<div class="notice err">${esc(j.error)}</div>` : ""}
-      <div class="row">${running ? `<button class="btn sm danger" id="cx">⏹ Cancel</button>` : ""}
-      ${["failed", "cancelled", "interrupted"].includes(j.status) ? `<button class="btn sm primary" id="rt">↻ Retry (resumes)</button>` : ""}</div>`;
+      <div class="row">${running ? `<button class="btn sm" id="ss" title="Stops at the next safe point. Finished work is kept; press Resume later.">⏸ Stop safely</button> <button class="btn sm danger" id="cx" title="Stops immediately; unfinished work of the current step is discarded">⏹ Stop now</button>` : ""}
+      ${["stopped", "interrupted"].includes(j.status) ? `<button class="btn sm primary" id="rt">▶ Resume</button>` : ""}
+      ${["failed", "cancelled"].includes(j.status) ? `<button class="btn sm primary" id="rt">↻ Retry (resumes)</button>` : ""}</div>`;
+    box.querySelector("#ss")?.addEventListener("click", () => api(`/api/jobs/${j.id}/stop-safely`, { method: "POST" }));
     box.querySelector("#cx")?.addEventListener("click", () => api(`/api/jobs/${j.id}/cancel`, { method: "POST" }));
     box.querySelector("#rt")?.addEventListener("click", async () => attach(await api(`/api/jobs/${j.id}/retry`, { method: "POST" })));
     if (!running) {
       btn.disabled = false; btn.innerHTML = "▶ GENERATE STORY VIDEO";
-      if (j.status === "succeeded" && j.result?.video) showResult(j.result);
+      if (j.status === "succeeded" && (j.result?.video || j.result?.capcut)) showResult(j.result);
     }
   };
   draw(job);
@@ -351,8 +362,10 @@ function attach(job) {
 
 function showResult(o) {
   const box = S.el.querySelector("#result");
-  if (!box || !o.video) return;
-  box.innerHTML = `<hr class="sep"><video class="player" src="${esc(o.video)}" poster="${esc(o.thumbnail || "")}" controls></video>
+  if (!box || (!o.video && !o.capcut)) return;
+  const cap = o.capcut ? `<div class="notice info small" style="margin-top:10px"><b>CapCut parts (${o.capcut.parts.length}):</b> ${o.capcut.parts.map((p) => `<a href="${esc(o.capcut.url + "/" + p.file)}" download>${esc(p.file)}</a> (${p.start}–${p.end})`).join(" · ")}<br>Folder: ${esc(o.capcut.folder)} · <a href="${esc(o.capcut.url + "/full_audio.wav")}" download>full_audio.wav</a> · <a href="${esc(o.capcut.url + "/full_subtitles.srt")}" download>full_subtitles.srt</a> · <a href="${esc(o.capcut.url + "/parts.csv")}" download>parts.csv</a></div>` : "";
+  if (!o.video) { box.innerHTML = `<hr class="sep">${cap}`; return; }
+  box.innerHTML = `${cap}<hr class="sep"><video class="player" src="${esc(o.video)}" poster="${esc(o.thumbnail || "")}" controls></video>
     <div class="row" style="margin-top:10px"><span class="badge ok">${fmtDur(o.duration)} · ${o.width}×${o.height}</span>
     <a class="btn sm" href="${esc(o.video)}" download>⬇ MP4</a><a class="btn sm" href="#/video/${S.pid}">🎬 Video Studio &amp; YouTube</a></div>
     ${o.qc ? qcHtml(o.qc) : ""}`;

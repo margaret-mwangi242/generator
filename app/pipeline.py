@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 
 import numpy as np
 import shutil
@@ -18,6 +19,7 @@ from app.audio import mixer, music, sfx, synth, tts
 from app.content import lyrics as L
 from app.content import rhyme_engine, safety, storyboard as SB, timeline as TL, youtube
 from app.core import library, projects
+from app.core import safe_io as SIO
 from app.core.config import (CACHE_DIR, OUTPUT_DIR, QUALITY_PRESETS, load_settings, resolution_for, tool_path)
 from app.core.jobs import Job
 from app.render import blender_runner as BR
@@ -93,6 +95,77 @@ def _versioned(path: Path) -> Path:
         if not cand.exists():
             return cand
         k += 1
+
+
+def _encode_clip_checked(frames_dir: Path, fps: int, clip: Path, hash_path: Path, h: str, n_frames: int, crf: int,
+                         cancel, on_progress=None):
+    """Stage 4: a cached scene clip is encoded to a temporary name, its frame count checked, forced to disk and put
+    in place; only then is its hash written (atomically), so an interrupted encode never looks finished."""
+    from app.video import verify as VER
+    tmp = clip.with_name(f"{clip.stem}.partial{clip.suffix}")
+    FF.encode_frames(Path(frames_dir), fps, tmp, n_frames, crf, "veryfast", cancel, lambda _l: None,
+                     on_progress=on_progress)
+    SIO.crashpoint("clip:after_encode")
+    probs = VER.verify_video(tmp, frames=n_frames, fps=fps, full_decode=False)
+    if probs:
+        raise RuntimeError(f"Clip {clip.stem} failed its check (kept as {tmp.name}): " + "; ".join(probs))
+    SIO.fsync_file(tmp)
+    hash_path.unlink(missing_ok=True)
+    os.replace(tmp, clip)                 # cache file (not a deliverable): a stale clip with another hash is replaced
+    SIO.crashpoint("clip:after_replace")
+    SIO.write_text_atomic(hash_path, h)
+
+
+def _assemble_checked(clips, audio: Path, base: Path, fps: int, total: float, crf: int, x264_preset: str, ass, srt,
+                      job, width: int, height: int, owner: dict) -> Path:
+    """Stage 4: assemble into a GENERATOR-owned temporary file, verify it fully (streams, size, fps, duration, every
+    frame decodes), force it to disk, then publish it as `base` or a versioned name - nothing is overwritten."""
+    from app.video import verify as VER
+    tmp = SIO.claim_temp(base, owner, job.log)
+    FF.assemble(clips, audio, tmp, fps, total, crf, x264_preset, ass, srt, job.cancel_event, job.log,
+                on_progress=lambda f: job.set_progress(f, f"{int(f * total)}/{int(total)} s"))
+    job.log("Verifying the assembled MP4 (every frame is decoded)")
+    probs = VER.verify_video(tmp, fps=fps, width=width, height=height, need_audio=True)
+    if not probs:
+        d = FF.probe(tmp).get("duration", 0)
+        if abs(d - total) > 1.0:
+            probs.append(f"duration {d:.2f} s instead of {total:.2f} s")
+    if probs:
+        raise RuntimeError(f"The assembled MP4 failed verification and was not published (kept as {tmp.name}): "
+                           + "; ".join(probs))
+    return SIO.promote(tmp, base, job.log)
+
+
+def _publish_sidecars(out_path: Path, thumb_tmp: Path, meta: dict, srt: Path, srt_suffix: str, thumb_at: float,
+                      width: int, height: int, log, reused: bool = False):
+    """Thumbnail, YouTube data and subtitles next to a video. Stage 4: never overwritten - an identical existing file is
+    kept, a different one gets a versioned name; when the video itself was reused, existing sidecars are kept."""
+    thumb = out_path.with_name(out_path.stem + "_thumbnail.jpg")
+    meta_path = out_path.with_name(out_path.stem + "_youtube.json")
+    srt_out = out_path.with_name(out_path.stem + srt_suffix)
+    if not (reused and thumb.exists()):
+        if thumb_tmp.exists():
+            thumb = SIO.copy_deliverable(thumb_tmp, thumb, log)
+        else:
+            t = thumb.with_name(f"{thumb.stem}.{os.getpid()}.tmp{thumb.suffix}")
+            FF.extract_thumbnail(out_path, t, thumb_at, 1280 if width >= height else 720)
+            if t.exists():
+                thumb = SIO.promote(t, thumb, log)
+    if not (reused and meta_path.exists()):
+        meta_path = SIO.write_deliverable_text(meta_path, json.dumps(meta, indent=2), log)
+    if not (reused and srt_out.exists()):
+        srt_out = SIO.copy_deliverable(srt, srt_out, log)
+    return thumb, meta_path, srt_out
+
+
+def _add_output_once(pid: str, output: dict):
+    """Record an output; a resumed job that reused an already-recorded video does not add a duplicate entry."""
+    p = projects.get(pid)
+    if p and any(o.get("path") == output.get("path") for o in p.get("outputs", [])):
+        p["status"] = "complete"
+        projects.save(p)
+        return
+    projects.add_output(pid, output)
 
 
 def _hash(obj) -> str:
@@ -392,11 +465,9 @@ def run_generate(job: Job) -> dict:
         job.check_cancel()
         if clip_ok(sp):
             continue
-        clip = clip_dir / f"{sp['id']}.mp4"
-        FF.encode_frames(Path(sp["frames_dir"]), fps, clip, sp["frames"], preset["crf"], "veryfast",
-                         job.cancel_event, lambda _l: None,
-                         on_progress=lambda f, i=i: job.set_progress((i + f) / len(specs), f"scene {i + 1}/{len(specs)}"))
-        (clip_dir / f"{sp['id']}.hash").write_text(sp["hash"])
+        _encode_clip_checked(Path(sp["frames_dir"]), fps, clip_dir / f"{sp['id']}.mp4", clip_dir / f"{sp['id']}.hash",
+                             sp["hash"], sp["frames"], preset["crf"], job.cancel_event,
+                             on_progress=lambda f, i=i: job.set_progress((i + f) / len(specs), f"scene {i + 1}/{len(specs)}"))
         job.set_progress((i + 1) / len(specs), f"scene {i + 1}/{len(specs)}")
     if load_settings().get("render", {}).get("delete_frames_after_encode", True):
         for sp in specs:
@@ -421,11 +492,10 @@ def run_generate(job: Job) -> dict:
                       "transition_seconds": ((sp["frames"] - sp["nominal_frames"]) / fps) if nxt else 0})
     total = sum(c["duration"] for c in clips)
     name = f"{projects.slugify(proj['lyrics']['title'], 40)}_{quality}_{aspect.replace(':', 'x')}"
-    out_path = _versioned(out_dir / f"{name}.mp4")
     burn = s.get("subtitles", True) and load_settings().get("subtitles", {}).get("burn_in", True)
-    FF.assemble(clips, final_mix, out_path, fps, total, preset["crf"], preset["x264_preset"],
-                ass if burn else None, srt, job.cancel_event, job.log,
-                on_progress=lambda f: job.set_progress(f, f"{int(f * total)}/{int(total)} s"))
+    out_path = _assemble_checked(clips, final_mix, out_dir / f"{name}.mp4", fps, total, preset["crf"],
+                                 preset["x264_preset"], ass if burn else None, srt, job, width, height,
+                                 {"kind": "song_final", "project": pid, "job": job.id, "target": f"{name}.mp4"})
 
     # 9 ---------------------------------------------------------------- finish
     job.stage("finish")
@@ -434,16 +504,8 @@ def run_generate(job: Job) -> dict:
         raise RuntimeError("The output MP4 is missing its video or audio stream")
     if abs(info["duration"] - total) > 1.0:
         job.log(f"Warning: duration {info['duration']:.2f}s differs from timeline {total:.2f}s")
-    thumb = out_path.with_name(out_path.stem + "_thumbnail.jpg")
-    if thumb_tmp.exists():
-        shutil.copyfile(thumb_tmp, thumb)
-    else:
-        FF.extract_thumbnail(out_path, thumb, min(2.0, total / 2), 1280 if width >= height else 720)
-    meta = youtube.build_metadata(proj, info["duration"], aspect)
-    meta_path = out_path.with_name(out_path.stem + "_youtube.json")
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    srt_out = out_path.with_name(out_path.stem + "_lyrics.srt")
-    shutil.copyfile(srt, srt_out)
+    thumb, meta_path, srt_out = _publish_sidecars(out_path, thumb_tmp, youtube.build_metadata(proj, info["duration"], aspect),
+                                                  srt, "_lyrics.srt", min(2.0, total / 2), width, height, job.log)
     from app.video import qc as QC
     job.set_progress(0.5, "quality check")
     qc = QC.run_qc(out_path, total, width, height, srt_out if s.get("subtitles", True) else None, thumb, meta_path,
@@ -454,7 +516,7 @@ def run_generate(job: Job) -> dict:
               "duration": round(info["duration"], 2), "size": info["size"], "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
               "video": rel(out_path), "thumbnail": rel(thumb) if thumb.exists() else None, "youtube": rel(meta_path),
               "path": str(out_path), "engine": engine, "qc": qc}
-    projects.add_output(pid, output)
+    _add_output_once(pid, output)
     if not qc["passed"]:
         fails = [f"{c['name']}: {c['detail']} -> {c['fix']}" for c in qc["checks"] if c["status"] == "fail"]
         raise RuntimeError("Quality check failed (video kept for inspection): " + " | ".join(fails))
@@ -462,10 +524,11 @@ def run_generate(job: Job) -> dict:
     return output
 
 
-def fail_project(pid: str):
+def fail_project(pid: str, status: str = "failed"):
+    """A generate job ended without a video: "failed", or "stopped" (Stage 4 safe stop - Resume continues it)."""
     proj = projects.get(pid)
     if proj and proj.get("status") == "generating":
-        proj["status"] = "failed"
+        proj["status"] = status
         projects.save(proj)
 
 
@@ -532,8 +595,8 @@ def run_character_animation(job: Job) -> dict:
         BR.render_scenes([spec], out_dir, job.cancel_event, job.log,
                          lambda d, t, cur: job.set_progress(d / t if t else None, f"{d}/{t} frames"))
         job.stage("encode")
-        FF.encode_frames(Path(spec["frames_dir"]), fps, clip, n, 20, "veryfast", job.cancel_event, lambda _l: None)
-        (out_dir / f"{spec['id']}.hash").write_text(spec["hash"])
+        _encode_clip_checked(Path(spec["frames_dir"]), fps, clip, out_dir / f"{spec['id']}.hash", spec["hash"], n, 20,
+                             job.cancel_event)
         shutil.rmtree(spec["frames_dir"], ignore_errors=True)
     return {"video": f"/media/cache/previews/{clip.name}?v={int(clip.stat().st_mtime)}"}
 

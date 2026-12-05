@@ -4,7 +4,7 @@ export async function mount(el) {
   const [stats, storage, plist, jobs, opts] = await Promise.all([
     api("/api/stats"), api("/api/storage"), api("/api/projects"), api("/api/jobs?limit=60"), options(),
   ]);
-  const failed = jobs.filter((j) => j.kind === "generate" && ["failed", "interrupted"].includes(j.status)).slice(0, 5);
+  const failed = jobs.filter((j) => j.kind === "generate" && ["failed", "interrupted", "stopped"].includes(j.status)).slice(0, 5);
   const used = storage.output + storage.projects + storage.cache + storage.assets;
   const seg = (v, c) => `<i style="width:${(v / storage.disk_total) * 100}%;background:${c}"></i>`;
   el.innerHTML = `
@@ -60,10 +60,10 @@ export async function mount(el) {
 
   <div class="grid g2" style="margin-top:20px">
     <div class="card">
-      <div class="card-head"><h3>⚠️ Failed jobs</h3><a href="#/jobs" class="small">Jobs &amp; logs →</a></div>
+      <div class="card-head"><h3>⚠️ Failed or stopped jobs</h3><a href="#/jobs" class="small">Jobs &amp; logs →</a></div>
       ${failed.length ? `<div class="list">${failed.map((j) => `
-        <div class="item"><div class="grow"><div class="t">${esc(j.title)}</div><div class="muted small">${esc(j.error || "")}</div></div>
-        <button class="btn sm" data-retry="${j.id}">↻ Retry</button></div>`).join("")}</div>`
+        <div class="item"><div class="grow"><div class="t">${esc(j.title)}</div><div class="muted small">${esc(j.error || j.message || "")}</div></div>
+        <button class="btn sm" data-retry="${j.id}">${["stopped", "interrupted"].includes(j.status) ? "▶ Resume" : "↻ Retry"}</button></div>`).join("")}</div>`
         : `<div class="empty">No failed jobs. 🎉</div>`}
     </div>
     <div class="card">

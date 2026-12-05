@@ -159,10 +159,10 @@ function render() {
 
 function updateResInfo() {
   const q = S.settings.quality, a = S.settings.aspect;
-  const short = { draft: 360, standard: 540, hd: 720, fullhd: 1080 }[q];
+  const short = { draft: 360, standard: 540, hd: 720, fullhd: 1080, cinema1080: 1080 }[q];
   const [rw, rh] = a.split(":").map(Number);
   const w = rw >= rh ? Math.round(short * rw / rh) : short, h = rw >= rh ? short : Math.round(short * rh / rw);
-  const fps = S.settings.fps || { draft: 12, standard: 24, hd: 24, fullhd: 30 }[q];
+  const fps = S.settings.fps || { draft: 12, standard: 24, hd: 24, fullhd: 30, cinema1080: 24 }[q];
   const el = S.el.querySelector("#resInfo");
   if (el) el.textContent = `Output: ${w - (w % 2)}×${h - (h % 2)} at ${q === "draft" ? 12 : fps} fps · H.264 MP4. Higher settings take much longer on integrated graphics.`;
 }
@@ -370,17 +370,19 @@ function attachJob(job) {
     if (!box) return;
     const running = ["running", "queued"].includes(j.status);
     box.innerHTML = `<hr class="sep">
-      <div class="row between"><b>${running ? (j.status === "queued" ? "⏳ Waiting for the render worker…" : "⚙️ " + esc(j.message)) : j.status === "succeeded" ? "✅ Video finished!" : j.status === "cancelled" ? "⏹ Cancelled" : "❌ Failed"}</b>
+      <div class="row between"><b>${running ? (j.status === "queued" ? "⏳ Waiting for the render worker…" : "⚙️ " + esc(j.message)) : j.status === "succeeded" ? "✅ Video finished!" : j.status === "cancelled" ? "⏹ Cancelled" : j.status === "stopped" ? "⏸ Stopped safely - finished work is kept" : j.status === "interrupted" ? "⏸ Interrupted - finished work is kept" : "❌ Failed"}</b>
         <span class="muted small">${elapsed(j)} elapsed</span></div>
       ${running ? `<div style="margin:10px 0"><div class="bar ${j.progress == null ? "indet" : ""}"><i style="width:${(j.progress || 0) * 100}%"></i></div>
         <div class="row between small muted" style="margin-top:4px"><span>Overall (stage-weighted, from measured work)</span><b>${pct(j.progress)}</b></div></div>` : ""}
       ${stagesHtml(j)}
       ${j.error ? `<div class="notice err">${esc(j.error)}</div>` : ""}
       <div class="row" style="margin-top:8px">
-        ${running ? `<button class="btn sm danger" id="cancelJob">⏹ Cancel</button>` : ""}
-        ${["failed", "cancelled", "interrupted"].includes(j.status) ? `<button class="btn sm primary" id="retryJob">↻ Retry (reuses finished work)</button>` : ""}
+        ${running ? `<button class="btn sm" id="stopSafeJob" title="Stops at the next safe point. Finished work is kept; press Resume later.">⏸ Stop safely</button> <button class="btn sm danger" id="cancelJob" title="Stops immediately; unfinished work of the current step is discarded">⏹ Stop now</button>` : ""}
+        ${["stopped", "interrupted"].includes(j.status) ? `<button class="btn sm primary" id="retryJob">▶ Resume (reuses finished work)</button>` : ""}
+        ${["failed", "cancelled"].includes(j.status) ? `<button class="btn sm primary" id="retryJob">↻ Retry (reuses finished work)</button>` : ""}
         <button class="btn sm ghost" id="viewLog">📜 View log</button></div>`;
     box.querySelector("#cancelJob")?.addEventListener("click", async () => { await api(`/api/jobs/${j.id}/cancel`, { method: "POST" }); toast("Cancelling…"); });
+    box.querySelector("#stopSafeJob")?.addEventListener("click", async () => { await api(`/api/jobs/${j.id}/stop-safely`, { method: "POST" }); toast("Stopping safely at the next safe point…"); });
     box.querySelector("#retryJob")?.addEventListener("click", async () => { const nj = await api(`/api/jobs/${j.id}/retry`, { method: "POST" }); attachJob(nj); });
     box.querySelector("#viewLog").onclick = async () => {
       const t = await api(`/api/jobs/${j.id}/log`);

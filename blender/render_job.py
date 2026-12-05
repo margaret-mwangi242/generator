@@ -29,7 +29,14 @@ def main():
     try:
         if mode == "scenes":
             for spec in job["scenes"]:
-                scene_builder.render_scene(spec)
+                pf = spec.get("pause_file")
+                # Stage 3: a pause request stops cleanly at a checkpoint (between frame ranges or scenes)
+                if pf and os.path.exists(pf):
+                    scene_builder.emit("job_paused", before=spec["id"])
+                    return
+                if scene_builder.render_scene(spec) == "paused":
+                    scene_builder.emit("job_paused", during=spec["id"])
+                    return
         elif mode == "character_previews":
             for spec in job["items"]:
                 scene_builder.render_character_preview(spec)

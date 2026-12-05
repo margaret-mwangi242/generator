@@ -154,6 +154,7 @@ input[type=color] { width: 44px; height: 34px; border: 0; border-radius: 10px; b
 .badge.running, .badge.generating { background: #FFF2D9; color: #B26A00; }
 .badge.queued, .badge.draft, .badge.pending { background: #EEF0F6; color: #5B6480; }
 .badge.cancelled, .badge.skipped { background: #F0EEF5; color: #8F88A8; }
+.badge.stopped { background: #E4F0FF; color: #2A62B8; }
 
 /* progress */
 .bar { height: 10px; border-radius: 999px; background: #EEE9FB; overflow: hidden; }
@@ -235,3 +236,14 @@ pre.log { background: #15112B; color: #D7D2F5; padding: 14px; border-radius: 14p
 .tabs button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
 hr.sep { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .sticky { position: sticky; top: 16px; }
+
+/* resource panel (Jobs & Logs) */
+.res-panel { margin-bottom: 18px; }
+.res-slot { margin-bottom: 14px; }
+.res-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+.res-tile { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.res-tile.warn { background: #FFF6E0; border-color: #F0D48A; }
+.res-tile.pause { background: #FFE9E7; border-color: #F0A8A2; }
+.res-tile .bar { height: 6px; margin: 4px 0 6px; }
+.res-val { font-size: 21px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.res-job { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }

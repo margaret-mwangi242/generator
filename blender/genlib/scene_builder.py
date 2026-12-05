@@ -65,8 +65,14 @@ def configure_render(spec: dict):
         pass
     sc.render.film_transparent = False
     sc.render.use_motion_blur = False
-    sc.render.image_settings.file_format = "JPEG"
-    sc.render.image_settings.quality = 90
+    if spec.get("frame_format") == "PNG":          # Cinema preset: lossless intermediate frames
+        sc.render.image_settings.file_format = "PNG"
+        sc.render.image_settings.color_mode = "RGB"
+        sc.render.image_settings.color_depth = "8"
+        sc.render.image_settings.compression = 15
+    else:
+        sc.render.image_settings.file_format = "JPEG"
+        sc.render.image_settings.quality = 90
     sc.render.use_overwrite = False
     sc.render.use_placeholder = False
     sc.render.use_file_extension = True
@@ -405,9 +411,32 @@ def render_scene(spec: dict):
     os.makedirs(out_dir, exist_ok=True)
     sc = bpy.context.scene
     sc.render.filepath = os.path.join(out_dir, "f_")
-    existing = len([f for f in os.listdir(out_dir) if f.endswith(".jpg")])
+    existing = len([f for f in os.listdir(out_dir) if f.endswith((".jpg", ".png"))])
     if existing < spec["frames"]:
-        bpy.ops.render.render(animation=True)
+        pause_file, chunk = spec.get("pause_file"), int(spec.get("checkpoint_frames") or 0)
+        if pause_file and chunk > 0:
+            # Stage 3 safe pause: render in short frame ranges (same frames, same settings - measured
+            # 47/48 frames pixel-identical, the last at 83 dB PSNR; ~1 s overhead per range). Between ranges a
+            # pause request (flag file written by the app's resource monitor) stops cleanly: every written frame
+            # is complete and is kept; the resumed run skips existing frames (use_overwrite = False).
+            ext = ".png" if spec.get("frame_format") == "PNG" else ".jpg"
+            end = sc.frame_end
+            try:
+                for f0 in range(1, end + 1, chunk):
+                    f1 = min(end, f0 + chunk - 1)
+                    if all(os.path.exists(os.path.join(out_dir, f"f_{n:04d}{ext}")) for n in range(f0, f1 + 1)):
+                        continue
+                    sc.frame_start, sc.frame_end = f0, f1
+                    bpy.ops.render.render(animation=True)
+                    if f1 < end and os.path.exists(pause_file):
+                        done = len([f for f in os.listdir(out_dir) if f.endswith(ext)])
+                        emit("paused", id=spec["id"], frames_done=done, frames=spec["frames"],
+                             seconds=round(time.time() - t0, 2))
+                        return "paused"
+            finally:
+                sc.frame_start, sc.frame_end = 1, end
+        else:
+            bpy.ops.render.render(animation=True)
     th = spec.get("thumbnail")
     if th:
         sc.frame_set(int(th.get("frame", max(1, spec["frames"] - 2))))
@@ -415,6 +444,8 @@ def render_scene(spec: dict):
         if sc.render.engine == "BLENDER_EEVEE":
             sc.eevee.taa_render_samples = max(16, sc.eevee.taa_render_samples)
         sc.render.filepath = th["path"]
+        sc.render.image_settings.file_format = "JPEG"      # the thumbnail is always a .jpg
+        sc.render.image_settings.quality = 92
         sc.render.use_overwrite = True
         bpy.ops.render.render(write_still=True)
     emit("scene_done", id=spec["id"], seconds=round(time.time() - t0, 2))

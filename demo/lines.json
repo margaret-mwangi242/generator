@@ -1,0 +1,8 @@
+[
+ {"id": "n1", "who": "narrator", "text": "In a sunny garden by a little stream, there lived a bunny named Benny... who was always in a hurry!"},
+ {"id": "l1", "who": "lily", "text": "Benny! Where are you going so fast?"},
+ {"id": "b1", "who": "benny", "text": "To the big carrot patch! Do you want to come?"},
+ {"id": "l2", "who": "lily", "text": "Ooh, yes please! But wait for me!"},
+ {"id": "b2", "who": "benny", "text": "Hee hee! Okay! Let's hop there together!"},
+ {"id": "n2", "who": "narrator", "text": "And so, side by side, the two friends set off on a brand new adventure."}
+]

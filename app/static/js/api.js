@@ -125,7 +125,7 @@ function renderDock(jobs) {
 schedulePoll(500);
 
 export function stagesHtml(job) {
-  const icon = { done: "✓", running: "●", failed: "✕", cancelled: "✕", skipped: "–", pending: "" };
+  const icon = { done: "✓", running: "●", failed: "✕", cancelled: "✕", stopped: "⏸", skipped: "–", pending: "" };
   return `<div class="stages">${job.stages.map((s, i) => `
     <div class="stage ${s.status}">
       <div class="dot">${icon[s.status] ?? ""}${s.status === "pending" ? i + 1 : ""}</div>
@@ -133,7 +133,16 @@ export function stagesHtml(job) {
         ${s.status === "running" ? `<div class="bar ${s.progress == null ? "indet" : ""}" style="margin-top:5px;height:6px"><i style="width:${(s.progress || 0) * 100}%"></i></div>` : ""}
       </div>
       <div class="pct">${s.status === "running" && s.progress != null ? pct(s.progress) : s.status === "done" ? "✓" : ""}</div>
-    </div>`).join("")}</div>`;
+    </div>`).join("")}</div>${scenesHtml(job)}`;
+}
+
+// per-scene render status (Cinema 1080p: every scene renders on its own and is kept when finished)
+export function scenesHtml(job) {
+  if (!job.scenes?.length) return "";
+  const ic = (st) => st.startsWith("done") ? "✓" : st === "rendering" || st === "encoding" ? "●" : "·";
+  const n = job.scenes.filter((r) => r.status.startsWith("done")).length;
+  return `<details class="small" style="margin-top:8px" ${job.status === "running" ? "open" : ""}><summary><b>Scenes: ${n}/${job.scenes.length} finished</b> (finished scenes are kept; Retry continues from the next one)</summary>
+    <table class="small" style="width:100%;margin-top:6px">${job.scenes.map((r) => `<tr><td>${ic(r.status)}</td><td>${r.n}</td><td>${esc(r.id)}</td><td>${r.frames} frames</td><td>${esc(r.status)}</td><td>${r.seconds != null ? Math.round(r.seconds / 60) + " min" : ""}</td></tr>`).join("")}</table></details>`;
 }
 
 export function elapsed(job) {

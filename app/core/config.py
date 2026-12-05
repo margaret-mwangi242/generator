@@ -25,8 +25,14 @@ PROJECTS_DIR = ROOT / "projects"
 CACHE_DIR = ROOT / "cache"
 CONFIG_DIR = ROOT / "configuration"
 MODELS_DIR = ROOT / "models"
+# Tests only (set by tests/conftest.py, never by GENERATOR itself): all project/output/cache/job-history/log data goes
+# to a private folder, so no test - nor any process it starts - can create, change or delete production data.
+TEST_DATA_ROOT = os.environ.get("GENERATOR_TEST_DATA_ROOT")
+if TEST_DATA_ROOT:
+    _t = Path(TEST_DATA_ROOT)
+    OUTPUT_DIR, PROJECTS_DIR, CACHE_DIR = _t / "output", _t / "projects", _t / "cache"
 JOBS_DIR = PROJECTS_DIR / "_jobs"
-LOG_DIR = ROOT / "cache" / "logs"
+LOG_DIR = CACHE_DIR / "logs"
 
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 LOCAL_SETTINGS_FILE = CONFIG_DIR / "settings.local.json"
@@ -114,6 +120,12 @@ QUALITY_PRESETS = {
     "standard": {"label": "Standard (480p, 24 fps) - balanced", "short_side": 480, "fps": 24, "samples": 10, "crf": 21, "x264_preset": "fast"},
     "hd": {"label": "High (720p, 24 fps) - slow", "short_side": 720, "fps": 24, "samples": 16, "crf": 20, "x264_preset": "medium"},
     "fullhd": {"label": "Full HD (1080p, 30 fps) - very slow on this laptop", "short_side": 1080, "fps": 30, "samples": 24, "crf": 19, "x264_preset": "medium"},
+    # Story mode: every scene is rendered in its own Blender run to lossless PNG frames, kept permanently as a
+    # lossless scene master, and the final MP4 / CapCut parts are each encoded exactly once from those masters.
+    # Fixed 24 fps (project fps setting is ignored). Songs use the classic path at the same resolution/samples.
+    "cinema1080": {"label": "Cinema 1080p (1920x1080, 24 fps, scene by scene) - stories, slowest, best quality",
+                   "short_side": 1080, "fps": 24, "samples": 16, "crf": 16, "x264_preset": "slow",
+                   "fixed_fps": True, "scene_by_scene": True, "frame_format": "PNG", "parts_crf": 15},
 }
 
 ASPECTS = {

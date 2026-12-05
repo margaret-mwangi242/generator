@@ -23,3 +23,14 @@ configuration/youtube/
 
 # Optional external tools (OpenUtau, voicebanks) - large binaries, installed locally
 tools/
+
+# demo / prototype (large, local only)
+demo/kokoro/venv/
+demo/kokoro/models/
+demo/audio/
+output/_prototype/
+
+# Runtime heavy-work lock record (resource safety, stage 1) - machine state, never committed
+configuration/heavy_lock.json
+configuration/heavy_lock.*.tmp
+configuration/heavy_lock_test_*.json

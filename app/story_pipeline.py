@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -14,11 +15,13 @@ from pathlib import Path
 from app.audio import mixer, sfx, synth, tts, underscore
 from app.content import safety, story_director as SD, story_engine as SE, story_timeline as ST, youtube
 from app.core import library, projects
+from app.core import safe_io as SIO
 from app.core.config import CACHE_DIR, OUTPUT_DIR, QUALITY_PRESETS, load_settings, resolution_for, tool_path
 from app.core.jobs import Job
 from app.render import blender_runner as BR
 from app.video import ffmpeg_tools as FF
-from app.pipeline import _versioned
+from app.video import verify as VER
+from app.pipeline import _add_output_once, _assemble_checked, _encode_clip_checked, _publish_sidecars
 
 STORY_STAGES = [
     ("validate", "Checking inputs", 1), ("script", "Writing the story", 1), ("voice", "Recording narration & dialogue", 4),
@@ -168,6 +171,8 @@ def build_story_specs(proj, story, tl, directed, quality, cache_root, pdir, widt
                 "bpm": 96, "beats": 4, "width": width, "height": height, "engine": engine, "samples": samples,
                 "seed": seed, "props": [], "overlays": [], "speech": [], "night": False,
                 "title": story["title"], "title_card": False, "end_card": False}
+        if QUALITY_PRESETS[quality].get("frame_format"):
+            base["frame_format"] = QUALITY_PRESETS[quality]["frame_format"]
         if kind == "title":
             env = story["scenes"][0]["environment"]
             spec = dict(base, id="story_title", kind="intro", environment=_env(env), title_card=True,
@@ -295,7 +300,7 @@ def run_generate_story(job: Job) -> dict:
     preset = QUALITY_PRESETS[quality]
     aspect = s.get("aspect", "16:9")
     width, height = resolution_for(quality, aspect)
-    fps = preset["fps"] if quality == "draft" else int(s.get("fps") or preset["fps"])
+    fps = preset["fps"] if quality == "draft" or preset.get("fixed_fps") else int(s.get("fps") or preset["fps"])
     cache_root = CACHE_DIR / pid
     cache_root.mkdir(parents=True, exist_ok=True)
     thumb_tmp = cache_root / f"story_thumb_{quality}_{width}x{height}.jpg"
@@ -306,6 +311,9 @@ def run_generate_story(job: Job) -> dict:
         specs = [sp for sp in specs if sp["id"] == f"story_scene_{int(only):02d}"]
         if not specs:
             raise RuntimeError("Scene not found")
+    if preset.get("scene_by_scene") and not only:
+        return _run_cinema(job, proj, pdir, story, tl, specs, final_mix, quality, preset, width, height, fps, aspect,
+                           s, thumb_tmp, engine, cache_root)
     clip_dir = cache_root / "clips" / f"{quality}_{width}x{height}"
     clip_dir.mkdir(parents=True, exist_ok=True)
 
@@ -315,10 +323,11 @@ def run_generate_story(job: Job) -> dict:
 
     total_frames = sum(sp["frames"] for sp in specs)
     from app.core import estimate as EST
-    est = total_frames * EST.seconds_per_frame(width, height, preset["samples"])
-    need = sum(1 for sp in specs if not clip_ok(sp) and not BR.scene_done(sp))
-    job.log(f"{need} of {len(specs)} scenes still need rendering (others are cached); {total_frames} frames in total "
-            f"at {width}x{height} {fps} fps (rough estimate {est / 60:.0f} min on this laptop)")
+    need_specs = [sp for sp in specs if not clip_ok(sp) and not BR.scene_done(sp)]
+    est = EST.estimate_specs(need_specs)
+    job.log(f"{len(need_specs)} of {len(specs)} scenes still need rendering (others are cached); {total_frames} frames in "
+            f"total at {width}x{height} {fps} fps (estimate {est['typical_s'] / 60:.0f} min, up to "
+            f"{est['conservative_s'] / 60:.0f} min on this laptop - from measured scenes of similar complexity)")
     to_render = [sp for sp in specs if not clip_ok(sp) or (sp.get("thumbnail") and not thumb_tmp.exists())]
     if to_render:
         t0 = time.time()
@@ -338,10 +347,9 @@ def run_generate_story(job: Job) -> dict:
         job.check_cancel()
         if clip_ok(sp):
             continue
-        FF.encode_frames(Path(sp["frames_dir"]), fps, clip_dir / f"{sp['id']}.mp4", sp["frames"], preset["crf"],
-                         "veryfast", job.cancel_event, lambda _l: None,
-                         on_progress=lambda f, i=i: job.set_progress((i + f) / len(specs), f"scene {i + 1}/{len(specs)}"))
-        (clip_dir / f"{sp['id']}.hash").write_text(sp["hash"])
+        _encode_clip_checked(Path(sp["frames_dir"]), fps, clip_dir / f"{sp['id']}.mp4", clip_dir / f"{sp['id']}.hash",
+                             sp["hash"], sp["frames"], preset["crf"], job.cancel_event,
+                             on_progress=lambda f, i=i: job.set_progress((i + f) / len(specs), f"scene {i + 1}/{len(specs)}"))
     if load_settings().get("render", {}).get("delete_frames_after_encode", True):
         for sp in specs:
             if clip_ok(sp):
@@ -351,7 +359,10 @@ def run_generate_story(job: Job) -> dict:
         prev_dir = CACHE_DIR / "previews"
         prev_dir.mkdir(exist_ok=True)
         dst = prev_dir / f"{pid}_{specs[0]['id']}.mp4"
-        shutil.copyfile(clip, dst)
+        tmpd = dst.with_name(f"{dst.stem}.{os.getpid()}.tmp{dst.suffix}")       # cache preview: copied whole, then swapped
+        shutil.copyfile(clip, tmpd)
+        SIO.fsync_file(tmpd)
+        os.replace(tmpd, dst)
         p2 = projects.get(pid)
         if p2 and p2.get("status") == "generating":
             p2["status"] = prev_status if prev_status != "generating" else "draft"
@@ -372,25 +383,17 @@ def run_generate_story(job: Job) -> dict:
               "transition_seconds": (sp["frames"] - sp["nominal_frames"]) / fps} for sp in specs]
     total = sum(c["duration"] for c in clips)
     name = f"{projects.slugify(story['title'], 40)}_{quality}_{aspect.replace(':', 'x')}"
-    out_path = _versioned(out_dir / f"{name}.mp4")
     burn = s.get("subtitles", True) and load_settings().get("subtitles", {}).get("burn_in", True)
-    FF.assemble(clips, final_mix, out_path, fps, total, preset["crf"], preset["x264_preset"], ass if burn else None,
-                srt, job.cancel_event, job.log, on_progress=lambda f: job.set_progress(f, f"{int(f * total)}/{int(total)} s"))
+    out_path = _assemble_checked(clips, final_mix, out_dir / f"{name}.mp4", fps, total, preset["crf"],
+                                 preset["x264_preset"], ass if burn else None, srt, job, width, height,
+                                 {"kind": "story_final", "project": pid, "job": job.id, "target": f"{name}.mp4"})
 
     job.stage("finish")
     info = FF.probe(out_path)
     if not info["has_video"] or not info["has_audio"]:
         raise RuntimeError("The output MP4 is missing its video or audio stream")
-    thumb = out_path.with_name(out_path.stem + "_thumbnail.jpg")
-    if thumb_tmp.exists():
-        shutil.copyfile(thumb_tmp, thumb)
-    else:
-        FF.extract_thumbnail(out_path, thumb, 2.0, 1280 if width >= height else 720)
-    meta = youtube.build_story_metadata(proj, info["duration"], aspect)
-    meta_path = out_path.with_name(out_path.stem + "_youtube.json")
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    srt_out = out_path.with_name(out_path.stem + "_subtitles.srt")
-    shutil.copyfile(srt, srt_out)
+    thumb, meta_path, srt_out = _publish_sidecars(out_path, thumb_tmp, youtube.build_story_metadata(proj, info["duration"], aspect),
+                                                  srt, "_subtitles.srt", 2.0, width, height, job.log)
     from app.video import qc as QC
     job.set_progress(0.5, "quality check")
     qc = QC.run_qc(out_path, total, width, height, srt_out if s.get("subtitles", True) else None, thumb, meta_path,
@@ -402,9 +405,119 @@ def run_generate_story(job: Job) -> dict:
               "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "video": rel(out_path),
               "thumbnail": rel(thumb) if thumb.exists() else None, "youtube": rel(meta_path), "path": str(out_path),
               "engine": engine, "qc": qc}
-    projects.add_output(pid, output)
+    _add_output_once(pid, output)
     if not qc["passed"]:
         fails = [f"{c['name']}: {c['detail']} -> {c['fix']}" for c in qc["checks"] if c["status"] == "fail"]
         raise RuntimeError("Quality check failed (video kept for inspection): " + " | ".join(fails))
     job.log(f"Finished: {out_path} ({info['duration']:.1f} s, {info['size'] / 1e6:.1f} MB)")
+    return output
+
+
+# ----------------------------------------------------------------------------- Cinema 1080p (scene by scene)
+def _run_cinema(job: Job, proj, pdir, story, tl, specs, final_mix, quality, preset, width, height, fps, aspect, s,
+                thumb_tmp, engine, cache_root) -> dict:
+    """Render each scene in its own Blender run -> lossless scene master (kept permanently) -> final MP4 and/or
+    CapCut parts, each encoded once from the masters. Retry resumes at the first unfinished scene."""
+    from app.core import estimate as EST
+    from app.video import cinema as CIN
+    pid = job.project_id
+    mdir = CIN.master_dir(pdir, quality, width, height)
+    delete_frames = load_settings().get("render", {}).get("delete_frames_after_encode", True)
+    t0 = time.time()
+    rows = CIN.render_scene_masters(job, specs, mdir, cache_root, pdir / "scenes", delete_frames,
+                                    lambda n, sec: EST.record(n, width, height, preset["samples"], sec))
+    render_wall = time.time() - t0
+
+    job.stage("encode", "checking scene masters")
+    for sp in specs:
+        if not CIN.master_ok(mdir, sp):
+            raise RuntimeError(f"Scene master for {sp['id']} is missing - press Retry")
+    table, total_frames = CIN.clip_table(specs, mdir)
+    total = total_frames / fps
+    job.log(f"All {len(specs)} scene masters ready in {mdir} ({total:.2f} s, {total_frames} frames)")
+
+    job.stage("assemble")
+    combine = bool(s.get("combine_final", True))
+    export = bool(s.get("export_parts", True))
+    if not combine and not export:
+        combine = True
+    out_dir = OUTPUT_DIR / pid
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sub_dir = pdir / "subtitles"
+    sub_dir.mkdir(exist_ok=True)
+    ass = sub_dir / f"story_{width}x{height}.ass"
+    srt = sub_dir / "story.srt"
+    FF.write_story_ass(tl, ass, width, height, story["cast"], load_settings().get("subtitles", {}).get("font", "Arial"))
+    FF.write_srt(tl, srt)
+    name = f"{projects.slugify(story['title'], 40)}_{quality}_{aspect.replace(':', 'x')}"
+    burn = s.get("subtitles", True) and load_settings().get("subtitles", {}).get("burn_in", True)
+    # Stage 4: every delivery is tied to an inputs signature (scene master checksums, soundtrack, subtitles, encode
+    # settings) in render/<quality>/delivery.json; Resume reuses verified results and never overwrites anything
+    sig = CIN.inputs_signature(specs, mdir, final_mix, ass if burn else None, srt, preset["crf"], preset["x264_preset"],
+                               preset["parts_crf"], fps, width, height)
+    t1 = time.time()
+    out_path, reused = out_dir / f"{name}.mp4", False
+    if combine:
+        job.log("Final MP4: one encode from the lossless scene masters")
+        out_path, reused = CIN.deliver_final(table, total_frames, fps, final_mix, out_path, preset["crf"],
+                                             preset["x264_preset"], mdir, sig, width, height, job.cancel_event, job.log,
+                                             subs_ass=ass if burn else None, subs_srt=srt,
+                                             on_progress=lambda f: job.set_progress(f * (0.5 if export else 1.0),
+                                                                                    "final MP4"))
+    exp = None
+    if export:
+        folder = out_dir / f"{out_path.stem}_capcut"
+        exp = CIN.export_capcut(table, total_frames, fps, tl, final_mix, srt, folder, preset["parts_crf"],
+                                preset["x264_preset"], job.cancel_event, job.log,
+                                on_progress=lambda f: job.set_progress((0.5 if combine else 0.0) + f * (0.5 if combine else 1.0),
+                                                                       "CapCut parts"), mdir=mdir, sig=sig)
+    encode_wall = time.time() - t1
+
+    job.stage("finish")
+    problems = []
+    if combine:
+        problems += CIN.verify_file(out_path, total_frames, fps, width, height)
+    if exp:
+        for r in exp["parts"]:
+            problems += CIN.verify_file(Path(exp["folder"]) / r["file"], r["frames"], fps, width, height)
+        if sum(r["frames"] for r in exp["parts"]) != total_frames:
+            problems.append("CapCut parts do not add up to the full story length")
+    scan_target = out_path if combine else Path(exp["folder"]) / exp["parts"][0]["file"]
+    scan = CIN.scan_black_and_silence(scan_target)
+    if scan["black_at"]:
+        job.log(f"Warning: dark stretches >= 0.5 s at {', '.join(scan['black_at'])} s (check they are intended)")
+    if scan["silence_at"]:
+        job.log(f"Warning: silence >= 1 s at {', '.join(scan['silence_at'])} s")
+    rel = lambda p: "/media/output/" + Path(p).relative_to(OUTPUT_DIR).as_posix()
+    output = {"job_id": job.id, "mode": "story", "quality": quality, "aspect": aspect, "width": width, "height": height,
+              "fps": fps, "duration": round(total, 3), "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "engine": engine,
+              "scene_masters": str(mdir), "scenes": rows, "render_seconds": round(render_wall, 1),
+              "encode_seconds": round(encode_wall, 1), "scan": scan,
+              "capcut": ({"folder": exp["folder"], "parts": exp["parts"], "url": rel(exp["folder"])} if exp else None)}
+    if combine:
+        info = FF.probe(out_path)
+        thumb, meta_path, srt_out = _publish_sidecars(out_path, thumb_tmp,
+                                                      youtube.build_story_metadata(proj, info["duration"], aspect),
+                                                      srt, "_subtitles.srt", 2.0, width, height, job.log, reused=reused)
+        from app.video import qc as QC
+        job.set_progress(0.5, "quality check")
+        qc = QC.run_qc(out_path, total, width, height, srt_out if s.get("subtitles", True) else None, thumb, meta_path,
+                       bool(burn))
+        job.log("Quality check: " + qc["summary"])
+        output.update({"size": info["size"], "video": rel(out_path), "path": str(out_path),
+                       "thumbnail": rel(thumb) if thumb.exists() else None, "youtube": rel(meta_path), "qc": qc})
+        _add_output_once(pid, output)
+        if not qc["passed"]:
+            problems += [f"{c['name']}: {c['detail']}" for c in qc["checks"] if c["status"] == "fail"]
+    else:
+        p2 = projects.get(pid)
+        if p2:
+            p2["status"] = "complete"
+            if not any((e.get("capcut") or {}).get("folder") == exp["folder"] for e in p2.get("exports", [])):
+                p2.setdefault("exports", []).append(output)
+            projects.save(p2)
+    if problems:
+        raise RuntimeError("Verification failed (all files kept for inspection): " + " | ".join(problems))
+    job.log(f"Finished: render {render_wall / 60:.1f} min, encode/export {encode_wall / 60:.1f} min"
+            + (f"; final MP4 {out_path}" if combine else "") + (f"; CapCut parts in {exp['folder']}" if exp else ""))
     return output

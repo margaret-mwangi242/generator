@@ -23,10 +23,13 @@ from app.core import hardware, library, projects
 from app.core.config import (ASPECTS, ASSETS_DIR, CACHE_DIR, OUTPUT_DIR, PROJECTS_DIR, QUALITY_PRESETS, ROOT,
                              STATIC_DIR, load_settings, save_local_settings, tool_path)
 from app.core.jobs import Job, manager
+from app.core.safe_stop import SafeStopped
 
 @asynccontextmanager
 async def lifespan(_app):
     manager()               # start the render worker, mark interrupted jobs
+    from app.core import shutdown
+    shutdown.install(manager())  # Stage 4: Ctrl+C / window closed / Windows shutdown -> safe stop (never blocks)
     sfx.ensure_library()    # create the procedural sound-effect files once
     yield
 
@@ -384,6 +387,9 @@ def project_storyboard(pid: str, body: dict = Body(default={})):
 def _generate_wrapper(job: Job):
     try:
         return pipeline.run_generate(job)
+    except SafeStopped:
+        pipeline.fail_project(job.project_id, "stopped")
+        raise
     except BaseException:
         pipeline.fail_project(job.project_id)
         raise
@@ -413,6 +419,9 @@ def generate(pid: str, body: dict = Body(default={})):
 def _story_wrapper(job: Job):
     try:
         return story_pipeline.run_generate_story(job)
+    except SafeStopped:
+        pipeline.fail_project(job.project_id, "stopped")
+        raise
     except BaseException:
         pipeline.fail_project(job.project_id)
         raise
@@ -571,7 +580,8 @@ def put_youtube(pid: str, body: dict = Body(...)):
         if k in body:
             meta[k] = body[k]
     meta["title"] = str(meta.get("title", ""))[:100]
-    meta_path.write_text(_json.dumps(meta, indent=2), encoding="utf-8")
+    from app.core import safe_io as _SIO     # the user's own edit of this file: replaced atomically (never half-written)
+    _SIO.write_text_atomic(meta_path, _json.dumps(meta, indent=2))
     return meta
 
 
@@ -595,6 +605,20 @@ def upload_youtube(pid: str):
 
 
 # ----------------------------------------------------------------------------- jobs
+@app.get("/api/resources/lock")
+def heavy_lock_status():
+    """Who holds the machine-wide heavy-work slot (read-only)."""
+    from app.core import heavylock
+    return heavylock.status()
+
+
+@app.get("/api/resources")
+def resources():
+    """The resource panel: live readings, who holds the heavy-work slot, active jobs and why any are waiting (read-only)."""
+    from app.core import resource_panel
+    return resource_panel.snapshot(manager().list(300))
+
+
 @app.get("/api/jobs")
 def list_jobs(limit: int = 100):
     return manager().list(limit)
@@ -618,13 +642,21 @@ def cancel_job(job_id: str):
     return {"cancelled": manager().cancel(job_id)}
 
 
+@app.post("/api/jobs/{job_id}/stop-safely")
+def stop_job_safely(job_id: str):
+    """Stage 4: stop at the next safe point, keeping completed work (Resume continues it). Never kills anything."""
+    return {"stopping": manager().stop_safely(job_id)}
+
+
 @app.post("/api/jobs/{job_id}/retry")
 def retry_job(job_id: str):
+    """Retry / Resume (always started by the user, never automatically): reuses verified finished work."""
     j = manager().get(job_id)
     if not j:
         raise HTTPException(404, "Job not found")
     if j["kind"] == "generate" and j.get("project_id"):
-        return generate(j["project_id"], {"quality": (j.get("params") or {}).get("quality")})
+        params = j.get("params") or {}
+        return generate(j["project_id"], {"quality": params.get("quality"), "only_scene": params.get("only_scene")})
     if j["kind"] == "char_animation":
         return animate_preview(j.get("params") or {})
     if j["kind"] in ("char_previews", "env_previews"):
